@@ -457,9 +457,6 @@ document.getElementById("upload-song-btn").addEventListener("click", async funct
   statusEl.textContent = "Uploading song... 🎵";
   const formData = new FormData();
 
-
-  statusEl.textContent = "Uploading song... 🎵";
-  const formData = new FormData();
   formData.append("file", file);
   formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
