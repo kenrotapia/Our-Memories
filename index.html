@@ -48,15 +48,24 @@
     </section>
 
     <!-- TAB 1: Main Chronological Photo & Video Album -->
-    <main id="gallery-tab" class="container tab-content active">
+        <main id="gallery-tab" class="container tab-content active">
       <div class="filter-bar">
-        <label for="occasion-filter">Filter by Occasion:</label>
+        <label for="occasion-filter">Chapter:</label>
         <select id="occasion-filter">
           <option value="ALL">All Memories</option>
         </select>
+        <button id="toggle-view-btn" class="secondary-btn">📖 Book View</button>
       </div>
-      <div id="album-grid" class="album-grid">
-        <p class="empty-msg">No memories uploaded yet. Click ⚙️ to add your first photo!</p>
+
+      <!-- Book Page Controls -->
+      <div id="book-controls" class="book-controls">
+        <button id="prev-page-btn" class="secondary-btn">❮ Prev Page</button>
+        <span id="page-indicator">Page 1 of 1</span>
+        <button id="next-page-btn" class="secondary-btn">Next Page ❯</button>
+      </div>
+
+      <div id="album-grid" class="album-grid book-mode">
+        <p class="empty-msg">No memories uploaded yet. Click ⚙️ to add your first photos!</p>
       </div>
     </main>
 
