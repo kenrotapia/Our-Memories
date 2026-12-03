@@ -361,51 +361,47 @@ document.getElementById("upload-media-btn").addEventListener("click", async func
   const isHighlight = document.getElementById("media-highlight-input").checked;
   const statusEl = document.getElementById("upload-status");
 
-  if (!fileInput.files[0] || !dateVal) {
-    statusEl.textContent = "Please select a photo/video and a date!";
+  const files = Array.from(fileInput.files);
+  if (files.length === 0 || !dateVal) {
+    statusEl.textContent = "Please select at least one photo/video and a date!";
     return;
   }
 
-  statusEl.textContent = "Uploading to cloud... please wait ⏳";
-  const file = fileInput.files[0];
-  const isVideo = file.type.startsWith("video/");
-  const formData = new FormData();
-  formData.append("file", file);
-  formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+  let uploadedCount = 0;
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    statusEl.textContent = "Uploading " + (i + 1) + " of " + files.length + "... please wait ⏳";
+    const isVideo = file.type.startsWith("video/");
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
-  try {
-    const uploadUrl = "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/auto/upload";
-    const res = await fetch(uploadUrl, { method: "POST", body: formData });
-    const data = await res.json();
+    try {
+      const uploadUrl = "https://cloudinary.com" + CLOUDINARY_CLOUD_NAME + "/auto/upload";
+      const res = await fetch(uploadUrl, { method: "POST", body: formData });
+      const data = await res.json();
 
-    await addDoc(collection(db, "memories"), {
-      url: data.secure_url,
-      type: isVideo ? "video" : "image",
-      date: dateVal,
-      occasion: occasion || "Special Moment",
-      caption: caption,
-      isHighlight: isHighlight
-    });
-
-    statusEl.textContent = "Uploaded successfully! ❤️";
-    fileInput.value = "";
-    document.getElementById("media-caption-input").value = "";
-    await loadMemories();
-  } catch (err) {
-    statusEl.textContent = "Upload failed. Check your Cloudinary preset.";
-    console.error(err);
+      if (data.secure_url) {
+        await addDoc(collection(db, "memories"), {
+          url: data.secure_url,
+          type: isVideo ? "video" : "image",
+          date: dateVal,
+          occasion: occasion || "Special Moment",
+          caption: caption,
+          isHighlight: isHighlight
+        });
+        uploadedCount++;
+      }
+    } catch (err) {
+      console.error("Failed on file:", file.name, err);
+    }
   }
+
+  statusEl.textContent = "Done! Uploaded " + uploadedCount + " of " + files.length + " memories! ❤️";
+  fileInput.value = "";
+  document.getElementById("media-caption-input").value = "";
+  await loadMemories();
 });
-
-document.getElementById("upload-song-btn").addEventListener("click", async function() {
-  const title = document.getElementById("song-title-input").value.trim();
-  const file = document.getElementById("song-file-input").files[0];
-  const statusEl = document.getElementById("song-status");
-
-  if (!title || !file) {
-    statusEl.textContent = "Enter a song title and choose an audio file!";
-    return;
-  }
 
   statusEl.textContent = "Uploading song... 🎵";
   const formData = new FormData();
