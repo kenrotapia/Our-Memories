@@ -6,7 +6,7 @@ import {
 // ==========================================
 // 1. YOUR CONFIG & PASSCODES (EDIT HERE)
 // ==========================================
-const SITE_PASSCODE = "14-2008";   // Secret passcode for your girlfriend
+const SITE_PASSCODE = "1428";   // Secret passcode for your girlfriend
 const ADMIN_PIN = "July";       // Your private Admin PIN to upload & edit
 
 const CLOUDINARY_CLOUD_NAME = "nc4fxae4";
