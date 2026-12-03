@@ -413,7 +413,7 @@ document.getElementById("upload-song-btn").addEventListener("click", async funct
   formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
   try {
-    const uploadUrl = "https://api.cloudinary.com/v1.1/" + CLOUDINARY_CLOUD_NAME + "/video/upload";
+    const uploadUrl = "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/video/upload";
     const res = await fetch(uploadUrl, { method: "POST", body: formData });
     const data = await res.json();
 
