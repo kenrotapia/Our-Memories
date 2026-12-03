@@ -304,3 +304,26 @@ input, select, textarea {
   animation: flipPrev 0.55s cubic-bezier(0.22, 1, 0.36, 1);
   transform-origin: right center;
 }
+/* Mobile adjustment for the 3D Scrapbook */
+@media (max-width: 768px) {
+  .book-container, .book {
+    width: 92vw !important;       /* Fits nicely inside phone screen */
+    max-width: 400px;
+    height: 62vh !important;      /* Prevents collapsing into a 0px line */
+    min-height: 420px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  .page, .sheet {
+    width: 100% !important;       /* Single-page view works best on mobile */
+    height: 100% !important;
+    left: 0 !important;           /* Removes desktop half-width offset */
+  }
+
+  .page img, .page video {
+    max-height: 65%;              /* Keeps media from pushing captions off-screen */
+    width: 100%;
+    object-fit: cover;
+  }
+}
