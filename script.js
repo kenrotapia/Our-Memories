@@ -1,7 +1,7 @@
-import { initializeApp } from "https://gstatic.com";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc
-} from "https://gstatic.com";
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // ==========================================
 // 1. YOUR CONFIG & PASSCODES (EDIT HERE)
@@ -14,7 +14,7 @@ const CLOUDINARY_UPLOAD_PRESET = "gift_album";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC2F9qrqlYt_72k4dmTVOAaYesDN5hBzfI",
-  authDomain: "://firebaseapp.com",
+  authDomain: "our-gift-album.firebaseapp.com",
   projectId: "our-gift-album",
   storageBucket: "our-gift-album.firebasestorage.app",
   messagingSenderId: "804041444876",
