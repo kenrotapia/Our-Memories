@@ -477,3 +477,69 @@ function startParticles() {
     container.appendChild(p);
   }
 }
+
+// ==========================================
+// 8. INTERACTIVE SURPRISES (COUNTER, ENVELOPES, WHEEL)
+// ==========================================
+const ANNIVERSARY_DATE = "2025-12-25"; // Change to your anniversary date (YYYY-MM-DD)
+
+function updateRelationshipTimer() {
+  const start = new Date(ANNIVERSARY_DATE + "T00:00:00");
+  const now = new Date();
+  const diff = Math.max(0, now - start);
+
+  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+  const mins = Math.floor((diff / 1000 / 60) % 60);
+  const secs = Math.floor((diff / 1000) % 60);
+
+  const dEl = document.getElementById("t-days");
+  if (dEl) {
+    dEl.textContent = days;
+    document.getElementById("t-hours").textContent = hours;
+    document.getElementById("t-mins").textContent = mins;
+    document.getElementById("t-secs").textContent = secs;
+  }
+}
+setInterval(updateRelationshipTimer, 1000);
+updateRelationshipTimer();
+
+// Open When Envelopes
+document.querySelectorAll(".envelope-btn").forEach(function(btn) {
+  btn.addEventListener("click", function() {
+    const box = document.getElementById("envelope-display");
+    box.textContent = btn.dataset.msg;
+    box.classList.remove("hidden");
+  });
+});
+
+// Spin the Wheel Date Picker
+const dateIdeas = [
+  "🍕 Pizza & Movie Night",
+  "🧋 Milk Tea & Sunset Walk",
+  "🎮 Gaming / Arcade Date",
+  "🍦 Ice Cream & Road Trip",
+  "🍝 Dinner Date",
+  "👑 Queen's Choice (Anything You Want!)"
+];
+let currentRotation = 0;
+
+const spinBtn = document.getElementById("spin-wheel-btn");
+if (spinBtn) {
+  spinBtn.addEventListener("click", function() {
+    const wheel = document.getElementById("date-wheel");
+    const resultText = document.getElementById("wheel-result");
+    const label = document.getElementById("wheel-label");
+
+    const extraSpin = 1440 + Math.floor(Math.random() * 360);
+    currentRotation += extraSpin;
+    wheel.style.transform = "rotate(" + currentRotation + "deg)";
+    label.style.transform = "rotate(-" + currentRotation + "deg)";
+    resultText.textContent = "Spinning... 🎲";
+
+    setTimeout(function() {
+      const pick = dateIdeas[Math.floor(Math.random() * dateIdeas.length)];
+      resultText.textContent = "We are doing: " + pick + "!";
+    }, 3000);
+  });
+}
