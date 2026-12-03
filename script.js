@@ -138,17 +138,35 @@ document.getElementById("toggle-view-btn").addEventListener("click", function() 
   renderAlbum(document.getElementById("occasion-filter").value);
 });
 
+function triggerPageFlip(directionClass) {
+  const grid = document.getElementById("album-grid");
+  grid.classList.remove("page-turn-next", "page-turn-prev");
+  void grid.offsetWidth; // Restart animation cleanly
+  grid.classList.add(directionClass);
+}
+
 document.getElementById("prev-page-btn").addEventListener("click", function() {
   if (currentBookPage > 1) {
     currentBookPage--;
     renderAlbum(document.getElementById("occasion-filter").value);
+    triggerPageFlip("page-turn-prev");
   }
 });
 
 document.getElementById("next-page-btn").addEventListener("click", function() {
-  currentBookPage++;
-  renderAlbum(document.getElementById("occasion-filter").value);
+  const filterOccasion = document.getElementById("occasion-filter").value;
+  const filtered = filterOccasion === "ALL"
+    ? allMemories
+    : allMemories.filter(function(m) { return m.occasion === filterOccasion; });
+  const totalPages = Math.ceil(filtered.length / PHOTOS_PER_PAGE);
+
+  if (currentBookPage < totalPages) {
+    currentBookPage++;
+    renderAlbum(filterOccasion);
+    triggerPageFlip("page-turn-next");
+  }
 });
+
 
 function renderAlbum(filterOccasion) {
   const grid = document.getElementById("album-grid");
@@ -272,7 +290,7 @@ function setupMemoryGame() {
     const card = document.createElement("div");
     card.className = "game-card";
     card.dataset.id = photo.id;
-    card.innerHTML = '<span>🎁</span><img src="' + photo.url + '" alt="Card" />';
+    card.innerHTML = '<div class="card-front">🎁</div><div class="card-back"><img src="' + photo.url + '" alt="Card" /></div>';
     card.addEventListener("click", function() { handleCardFlip(card, chosen.length); });
     board.appendChild(card);
   });
