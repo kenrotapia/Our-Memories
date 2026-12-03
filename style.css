@@ -264,4 +264,28 @@ input, select, textarea {
 .album-grid.book-mode .memory-meta { color: #8c4a27; font-weight: 600; }
 .album-grid.book-mode .memory-caption { font-family: 'Great Vibes', cursive; font-size: 1.45rem; color: #3d2b1f; }
 .album-grid.book-mode .empty-msg { color: #5c4033; }
+/* 3D Scrapbook Page-Turn Animation */
+.album-grid.book-mode {
+  perspective: 1400px;
+  transform-style: preserve-3d;
+}
 
+@keyframes flipNext {
+  0%   { opacity: 0.3; transform: rotateY(-18deg) scale(0.97); }
+  100% { opacity: 1;   transform: rotateY(0deg) scale(1); }
+}
+
+@keyframes flipPrev {
+  0%   { opacity: 0.3; transform: rotateY(18deg) scale(0.97); }
+  100% { opacity: 1;   transform: rotateY(0deg) scale(1); }
+}
+
+.page-turn-next {
+  animation: flipNext 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: left center;
+}
+
+.page-turn-prev {
+  animation: flipPrev 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: right center;
+}
