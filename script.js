@@ -113,8 +113,41 @@ function populateOccasionFilter() {
   });
 }
 
+let currentBookPage = 1;
+let isBookMode = true;
+const PHOTOS_PER_PAGE = 4;
+
 document.getElementById("occasion-filter").addEventListener("change", function(e) {
+  currentBookPage = 1;
   renderAlbum(e.target.value);
+});
+
+document.getElementById("toggle-view-btn").addEventListener("click", function() {
+  isBookMode = !isBookMode;
+  const grid = document.getElementById("album-grid");
+  const controls = document.getElementById("book-controls");
+  if (isBookMode) {
+    grid.classList.add("book-mode");
+    controls.classList.remove("hidden");
+    this.textContent = "📖 Book View";
+  } else {
+    grid.classList.remove("book-mode");
+    controls.classList.add("hidden");
+    this.textContent = "⊞ Grid View";
+  }
+  renderAlbum(document.getElementById("occasion-filter").value);
+});
+
+document.getElementById("prev-page-btn").addEventListener("click", function() {
+  if (currentBookPage > 1) {
+    currentBookPage--;
+    renderAlbum(document.getElementById("occasion-filter").value);
+  }
+});
+
+document.getElementById("next-page-btn").addEventListener("click", function() {
+  currentBookPage++;
+  renderAlbum(document.getElementById("occasion-filter").value);
 });
 
 function renderAlbum(filterOccasion) {
@@ -124,12 +157,22 @@ function renderAlbum(filterOccasion) {
     : allMemories.filter(function(m) { return m.occasion === filterOccasion; });
 
   if (filtered.length === 0) {
-    grid.innerHTML = '<p class="empty-msg">No memories here yet. Click ⚙️ at the top right to upload your first photo or video!</p>';
+    grid.innerHTML = '<p class="empty-msg">No memories here yet. Click ⚙️ at the top right to upload your photos!</p>';
+    document.getElementById("page-indicator").textContent = "Page 0 of 0";
     return;
   }
 
+  let itemsToShow = filtered;
+  if (isBookMode) {
+    const totalPages = Math.ceil(filtered.length / PHOTOS_PER_PAGE);
+    if (currentBookPage > totalPages) currentBookPage = totalPages;
+    const startIdx = (currentBookPage - 1) * PHOTOS_PER_PAGE;
+    itemsToShow = filtered.slice(startIdx, startIdx + PHOTOS_PER_PAGE);
+    document.getElementById("page-indicator").textContent = "Page " + currentBookPage + " of " + totalPages;
+  }
+
   grid.innerHTML = "";
-  filtered.forEach(function(item) {
+  itemsToShow.forEach(function(item) {
     const card = document.createElement("div");
     card.className = "memory-card";
     const mediaTag = item.type === "video"
@@ -148,7 +191,6 @@ function renderAlbum(filterOccasion) {
     grid.appendChild(card);
   });
 }
-
 // ==========================================
 // 4. LIGHTBOX & SLIDESHOW
 // ==========================================
