@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="christmas">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Our Memory Album</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://googleapis.com" rel="stylesheet">
+</head>
+<body>
+  <!-- Floating Seasonal Particles -->
+  <div id="particles-container"></div>
+
+  <!-- Lock Screen -->
+  <div id="lock-screen" class="overlay-screen">
+    <div class="glass-card lock-box">
+      <div class="lock-icon">🎁</div>
+      <h1 id="lock-title">A Special Gift For You</h1>
+      <p>Enter our secret passcode to open</p>
+      <input type="password" id="passcode-input" placeholder="Enter passcode..." />
+      <button id="unlock-btn" class="primary-btn">Unlock Memories</button>
+      <p id="lock-error" class="error-text"></p>
+    </div>
+  </div>
+
+  <!-- Main Website Content (Hidden until unlocked) -->
+  <div id="main-app" class="hidden">
+    <!-- Top Header & Navigation -->
+    <header class="glass-header">
+      <div class="header-top">
+        <h1 id="site-title" class="script-font">Merry Christmas, My Love</h1>
+        <button id="admin-toggle-btn" class="icon-btn" title="Admin Settings">⚙️</button>
+      </div>
+      <nav class="nav-tabs">
+        <button class="tab-btn active" data-tab="gallery-tab">📸 Our Album</button>
+        <button class="tab-btn" data-tab="highlights-tab">✨ Best Moments</button>
+        <button class="tab-btn" data-tab="game-tab">🧩 Memory Game</button>
+      </nav>
+    </header>
+
+    <!-- Love Letter Box -->
+    <section class="container">
+      <div class="glass-card love-letter-card">
+        <h2 class="script-font">A Note For You ❤️</h2>
+        <p id="love-letter-text">Loading our message...</p>
+      </div>
+    </section>
+
+    <!-- TAB 1: Main Chronological Photo & Video Album -->
+    <main id="gallery-tab" class="container tab-content active">
+      <div class="filter-bar">
+        <label for="occasion-filter">Filter by Occasion:</label>
+        <select id="occasion-filter">
+          <option value="ALL">All Memories</option>
+        </select>
+      </div>
+      <div id="album-grid" class="album-grid">
+        <p class="empty-msg">No memories uploaded yet. Click ⚙️ to add your first photo!</p>
+      </div>
+    </main>
+
+    <!-- TAB 2: Best Moments Slideshow (Photos & Videos) -->
+    <section id="highlights-tab" class="container tab-content hidden">
+      <div class="glass-card slideshow-wrapper">
+        <h2 class="script-font">Our Best Moments ✨</h2>
+        <div id="slideshow-stage" class="slideshow-stage">
+          <p class="empty-msg">Mark photos or videos as "Best Moment" in Admin Mode to see them here!</p>
+        </div>
+        <div class="slideshow-controls">
+          <button id="prev-slide" class="secondary-btn">❮ Prev</button>
+          <span id="slide-caption"></span>
+          <button id="next-slide" class="secondary-btn">Next ❯</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Photo Memory Matching Game -->
+    <section id="game-tab" class="container tab-content hidden">
+      <div class="glass-card game-wrapper">
+        <h2 class="script-font">Match Our Memories 🧩</h2>
+        <p>Flip the cards to match pairs of our photos!</p>
+        <div class="game-stats">
+          <span>Moves: <strong id="move-count">0</strong></span>
+          <button id="restart-game-btn" class="secondary-btn">Shuffle & Restart</button>
+        </div>
+        <div id="memory-board" class="memory-board"></div>
+        <div id="game-win-msg" class="win-banner hidden">
+          🎉 You matched all our memories! I love you so much! ❤️
+        </div>
+      </div>
+    </section>
+
+    <!-- Floating Music Player -->
+    <div class="music-bar glass-card">
+      <button id="play-pause-btn" class="music-btn">▶️</button>
+      <div class="song-info">
+        <span id="current-song-title">No song selected</span>
+        <select id="song-selector"></select>
+      </div>
+      <audio id="bg-audio" loop></audio>
+    </div>
+  </div>
+
+  <!-- Admin PIN Modal -->
+  <div id="pin-modal" class="overlay-screen hidden">
+    <div class="glass-card lock-box">
+      <h2>Admin Mode 🔒</h2>
+      <p>Enter your Admin PIN to edit & upload</p>
+      <input type="password" id="admin-pin-input" placeholder="Admin PIN..." />
+      <div class="modal-actions">
+        <button id="verify-pin-btn" class="primary-btn">Enter</button>
+        <button id="close-pin-btn" class="secondary-btn">Cancel</button>
+      </div>
+      <p id="pin-error" class="error-text"></p>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard Modal -->
+  <div id="admin-panel" class="overlay-screen hidden">
+    <div class="glass-card admin-box">
+      <div class="admin-header">
+        <h2>Manage Gift Website 🛠️</h2>
+        <button id="close-admin-btn" class="icon-btn">✖️</button>
+      </div>
+
+      <!-- 1. Theme & Title Switcher -->
+      <div class="admin-section">
+        <h3>1. Holiday Theme & Header</h3>
+        <label>Current Occasion Theme:</label>
+        <select id="theme-select">
+          <option value="christmas">🎄 Christmas (Red, Green & Snow)</option>
+          <option value="valentine">💖 Valentine's Day (Pink, Red & Hearts)</option>
+          <option value="birthday">🎂 Birthday (Gold, Purple & Confetti)</option>
+          <option value="romantic">✨ Classic Romantic (Rose & Warm Gold)</option>
+        </select>
+        <input type="text" id="edit-title-input" placeholder="Header Title (e.g. Happy Valentine's Day!)" />
+        <textarea id="edit-letter-input" rows="3" placeholder="Write your updated love letter here..."></textarea>
+        <button id="save-settings-btn" class="primary-btn">Save Theme & Love Letter</button>
+      </div>
+
+      <!-- 2. Upload Photo or Video -->
+      <div class="admin-section">
+        <h3>2. Upload Photo or Short Video</h3>
+        <input type="file" id="media-file-input" accept="image/*,video/*" />
+        <input type="date" id="media-date-input" />
+        <input type="text" id="media-occasion-input" placeholder="Occasion (e.g. Christmas 2026, Her Birthday)" />
+        <input type="text" id="media-caption-input" placeholder="Caption or memory note..." />
+        <label class="checkbox-label">
+          <input type="checkbox" id="media-highlight-input" />
+          ✨ Feature in "Best Moments" Slideshow
+        </label>
+        <button id="upload-media-btn" class="primary-btn">Upload Memory</button>
+        <p id="upload-status" class="status-text"></p>
+      </div>
+
+      <!-- 3. Add Song to Playlist -->
+      <div class="admin-section">
+        <h3>3. Add Song (MP3 File)</h3>
+        <input type="text" id="song-title-input" placeholder="Song Title (e.g. Perfect - Ed Sheeran)" />
+        <input type="file" id="song-file-input" accept="audio/*" />
+        <button id="upload-song-btn" class="primary-btn">Upload & Add Song</button>
+        <p id="song-status" class="status-text"></p>
+      </div>
+
+      <!-- 4. Manage Existing Memories -->
+      <div class="admin-section">
+        <h3>4. Manage / Delete Memories</h3>
+        <div id="admin-media-list" class="admin-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal for Viewing Full Image/Video -->
+  <div id="lightbox" class="overlay-screen hidden">
+    <div class="lightbox-content">
+      <button id="close-lightbox" class="icon-btn lightbox-close">✖️</button>
+      <div id="lightbox-media"></div>
+      <p id="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <script type="module" src="script.js"></script>
+</body>
+</html>
