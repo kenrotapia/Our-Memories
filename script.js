@@ -419,7 +419,7 @@ document.getElementById("upload-media-btn").addEventListener("click", async func
     formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
     try {
-      const uploadUrl = "https://cloudinary.com" + CLOUDINARY_CLOUD_NAME + "/auto/upload";
+      const uploadUrl = "https://api.cloudinary.com/v1_1" + CLOUDINARY_CLOUD_NAME + "/auto/upload";
       const res = await fetch(uploadUrl, { method: "POST", body: formData });
       const data = await res.json();
 
@@ -444,6 +444,19 @@ document.getElementById("upload-media-btn").addEventListener("click", async func
   document.getElementById("media-caption-input").value = "";
   await loadMemories();
 });
+document.getElementById("upload-song-btn").addEventListener("click", async function() {
+  const title = document.getElementById("song-title-input").value.trim();
+  const file = document.getElementById("song-file-input").files[0];
+  const statusEl = document.getElementById("song-status");
+
+  if (!title || !file) {
+    statusEl.textContent = "Enter a song title and choose an audio file!";
+    return;
+  }
+
+  statusEl.textContent = "Uploading song... 🎵";
+  const formData = new FormData();
+
 
   statusEl.textContent = "Uploading song... 🎵";
   const formData = new FormData();
