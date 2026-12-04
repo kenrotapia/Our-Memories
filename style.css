@@ -376,3 +376,22 @@ select option { color: #000; }
   .tab-btn { flex: 1; padding: 8px 2px; font-size: 0.68rem; border-radius: 12px; min-height: 52px; }
   .music-bar { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
+
+/* Blue, pink, Halloween and New Year themes */
+[data-theme="mybirthday"] { --bg-gradient: linear-gradient(135deg, #03122f 0%, #0b3d91 55%, #1d7fd8 100%); --accent: #2563eb; --accent-hover: #3b82f6; --gold: #a5d8ff; }
+[data-theme="herbirthday"] { --bg-gradient: linear-gradient(135deg, #7a1f52 0%, #c2437e 55%, #e879a6 100%); --accent: #db2777; --accent-hover: #ec4899; --gold: #ffe0ee; }
+[data-theme="halloween"] { --bg-gradient: linear-gradient(135deg, #12071f 0%, #3b1260 55%, #8a3b00 100%); --accent: #e8590c; --accent-hover: #fd7e14; --gold: #ffc078; }
+[data-theme="newyear"] { --bg-gradient: linear-gradient(135deg, #05050f 0%, #1a1a4a 55%, #5b3a8c 100%); --accent: #b8860b; --accent-hover: #d4a017; --gold: #ffe08a; }
+
+/* Stickers (tap them!) */
+.sticker-strip { display: flex; justify-content: space-around; }
+.sticker-strip span { font-size: 2.2rem; cursor: pointer; user-select: none; background: #fff; border-radius: 50%; width: 58px; height: 58px; display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0,0,0,0.35); transform: rotate(-9deg); }
+.sticker-strip span:nth-child(even) { transform: rotate(10deg) translateY(6px); }
+.sticker-strip span.pop { animation: pop 0.6s ease; }
+@keyframes pop { 40% { transform: scale(1.4) rotate(20deg); } }
+
+.filter-bar { flex-wrap: wrap; }
+.filter-bar .add-btn { width: auto; }
+.edit-btn { margin-top: 8px; padding: 6px 12px; border-radius: 8px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; font-family: inherit; }
+
+.envelope-display { white-space: pre-line; background: rgba(0,0,0,0.25); border-radius: 12px; padding: 16px; }

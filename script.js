@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc
+  getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc, updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut
@@ -27,6 +27,9 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 
+let ANNIVERSARY_DATE = "2025-12-25"; // Default only; change it in the admin panel
+let HER_BIRTHDAY = "";
+let themeChoice = "auto";
 let allMemories = [];
 let highlightMemories = [];
 let currentSlideIndex = 0;
@@ -95,23 +98,78 @@ async function initApp() {
 async function loadSiteSettings() {
   try {
     const snap = await getDoc(doc(db, "settings", "main"));
+    document.getElementById("edit-anniversary-input").value = ANNIVERSARY_DATE;
     if (snap.exists()) {
       const data = snap.data();
-      applyTheme(data.theme || "christmas");
-      document.getElementById("site-title").textContent = data.title || "Merry Christmas, My Love";
+      if (data.anniversary) {
+        ANNIVERSARY_DATE = data.anniversary;
+        document.getElementById("edit-anniversary-input").value = data.anniversary;
+        updateRelationshipTimer();
+        updateCountdown();
+      }
+      themeChoice = data.themeChoice || "auto";
+      HER_BIRTHDAY = data.herBirthday || "";
       document.getElementById("love-letter-text").textContent = data.letter || "Every moment with you is my favorite gift. ❤️";
-      document.getElementById("theme-select").value = data.theme || "christmas";
+      document.getElementById("theme-select").value = themeChoice;
+      document.getElementById("edit-herbday-input").value = HER_BIRTHDAY;
       document.getElementById("edit-title-input").value = data.title || "";
       document.getElementById("edit-letter-input").value = data.letter || "";
     } else {
       document.getElementById("love-letter-text").textContent = "Every moment with you is my favorite gift. ❤️";
     }
+    showTheme(snap.exists() ? snap.data().title : "");
   } catch (err) {
     console.error("Error loading settings:", err);
   }
 }
 
+const GREETINGS = {
+  christmas: "Merry Christmas, My Love", valentine: "Happy Valentine's, My Love",
+  mybirthday: "It's My Birthday Month 💙", herbirthday: "Happy Birthday, My Love 🩷",
+  halloween: "Happy Halloween, Boo 🎃", newyear: "Happy New Year, My Love",
+  birthday: "Happy Birthday!", romantic: "Our Memories"
+};
+
+// Picks the theme from today's date
+function autoTheme() {
+  const month = new Date().getMonth() + 1;
+  if (month === 7) return "mybirthday"; // July 4
+  if (HER_BIRTHDAY && month === Number(HER_BIRTHDAY.split("-")[1])) return "herbirthday";
+  return { 1: "newyear", 2: "valentine", 10: "halloween", 12: "christmas" }[month] || "romantic";
+}
+
+// An empty title means "use the greeting that matches the theme"
+function showTheme(customTitle) {
+  const theme = themeChoice === "auto" ? autoTheme() : themeChoice;
+  const isGreeting = !customTitle || Object.values(GREETINGS).includes(customTitle) || customTitle === "Merry Christmas, My Love";
+  applyTheme(theme);
+  document.getElementById("site-title").textContent = isGreeting ? GREETINGS[theme] : customTitle;
+  document.getElementById("edit-title-input").value = isGreeting ? "" : customTitle;
+}
+
+const STICKERS = {
+  christmas: "🎅 🎄 🎁 ⛄ 🦌", valentine: "💘 🌹 🍫 🧸 💌", mybirthday: "🎂 💙 🎮 🎈 👑",
+  herbirthday: "🎀 🩷 🎂 🌸 👸", halloween: "🎃 👻 🍬 🦇 🕸️", newyear: "🎆 🥂 🎉 🕛 ✨",
+  birthday: "🎂 🎈 🎁 🎉 🥳", romantic: "🌹 💞 🧸 🌙 💌"
+};
+
+function placeStickers(theme) {
+  const strip = document.getElementById("sticker-strip");
+  strip.innerHTML = "";
+  (STICKERS[theme] || STICKERS.romantic).split(" ").forEach(function(icon) {
+    const s = document.createElement("span");
+    s.textContent = icon;
+    s.addEventListener("click", function() {
+      s.classList.remove("pop");
+      void s.offsetWidth;
+      s.classList.add("pop");
+    });
+    strip.appendChild(s);
+  });
+}
+
 function applyTheme(theme) {
+  placeStickers(theme);
   document.documentElement.setAttribute("data-theme", theme);
   startParticles();
 }
@@ -124,7 +182,7 @@ async function loadMemories() {
   });
 
   allMemories.sort(function(a, b) {
-    return new Date(a.date) - new Date(b.date);
+    return (a.date || "9999").localeCompare(b.date || "9999");
   });
 
   populateOccasionFilter();
@@ -248,12 +306,19 @@ function renderAlbum(filterOccasion) {
     card.innerHTML = mediaTag +
       '<div class="memory-info">' +
         '<div class="memory-meta">' +
-          '<span>📅 ' + esc(item.date) + '</span>' +
+          '<span>📅 ' + esc(item.date || "No date yet") + '</span>' +
           '<span>' + esc(item.occasion) + '</span>' +
         '</div>' +
         '<p class="memory-caption">' + esc(item.caption) + '</p>' +
       '</div>';
     card.addEventListener("click", function() { openLightbox(item); });
+    if (canEdit(item)) {
+      const edit = document.createElement("button");
+      edit.className = "edit-btn";
+      edit.textContent = "✏️ Edit";
+      edit.addEventListener("click", function(e) { e.stopPropagation(); openEdit(item); });
+      card.querySelector(".memory-info").appendChild(edit);
+    }
     grid.appendChild(card);
   });
 }
@@ -269,7 +334,7 @@ function openLightbox(item) {
   container.innerHTML = item.type === "video"
     ? '<video src="' + esc(item.url) + '" controls autoplay></video>'
     : '<img src="' + esc(item.url) + '" alt="Memory" />';
-  document.getElementById("lightbox-caption").textContent = item.date + " — " + (item.caption || "");
+  document.getElementById("lightbox-caption").textContent = (item.date || "No date yet") + " — " + (item.caption || "");
   if (item.type === "video") audioEl.pause();
   lb.classList.remove("hidden");
 }
@@ -318,7 +383,7 @@ function renderSlide() {
     video.play().catch(function() {});
     video.onended = function() { if (highlightMemories.length > 1) changeSlide(1); };
   }
-  cap.textContent = item.date + " • " + (item.caption || "Best Moment");
+  cap.textContent = (item.date || "Our memory") + " • " + (item.caption || "Best Moment");
   scheduleSlide();
 }
 
@@ -462,75 +527,115 @@ document.getElementById("close-admin-btn").addEventListener("click", function() 
 });
 
 document.getElementById("save-settings-btn").addEventListener("click", async function() {
-  const theme = document.getElementById("theme-select").value;
-  const title = document.getElementById("edit-title-input").value.trim() || "Merry Christmas, My Love";
+  const choice = document.getElementById("theme-select").value;
+  const title = document.getElementById("edit-title-input").value.trim();
   const letter = document.getElementById("edit-letter-input").value.trim();
-
+  const anniversary = document.getElementById("edit-anniversary-input").value || ANNIVERSARY_DATE;
+  const herBirthday = document.getElementById("edit-herbday-input").value;
   try {
-    await setDoc(doc(db, "settings", "main"), { theme: theme, title: title, letter: letter });
+    await setDoc(doc(db, "settings", "main"), { themeChoice: choice, title: title, letter: letter, anniversary: anniversary, herBirthday: herBirthday });
   } catch (err) {
     console.error(err);
     alert("Could not save. Please try again.");
     return;
   }
-  applyTheme(theme);
-  document.getElementById("site-title").textContent = title;
+  themeChoice = choice;
+  HER_BIRTHDAY = herBirthday;
+  ANNIVERSARY_DATE = anniversary;
+  updateRelationshipTimer();
+  updateCountdown();
+  showTheme(title);
   document.getElementById("love-letter-text").textContent = letter;
-  alert("Theme and Love Letter updated!");
+  alert("Settings updated!");
 });
+
+// ---------- Add photos (both accounts) ----------
+function show(id, visible) { document.getElementById(id).classList.toggle("hidden", !visible); }
+document.getElementById("add-photos-btn").addEventListener("click", function() {
+  document.getElementById("upload-status").textContent = "";
+  show("upload-modal", true);
+});
+document.getElementById("close-upload-btn").addEventListener("click", function() { show("upload-modal", false); });
 
 document.getElementById("upload-media-btn").addEventListener("click", async function() {
   const fileInput = document.getElementById("media-file-input");
-  const dateVal = document.getElementById("media-date-input").value;
-  const occasion = document.getElementById("media-occasion-input").value.trim();
-  const caption = document.getElementById("media-caption-input").value.trim();
-  const isHighlight = document.getElementById("media-highlight-input").checked;
   const statusEl = document.getElementById("upload-status");
-
   const files = Array.from(fileInput.files);
-  if (files.length === 0 || !dateVal) {
-    statusEl.textContent = "Please select at least one photo/video and a date!";
+  if (!files.length) {
+    statusEl.textContent = "Please select at least one photo or video!";
     return;
   }
-
-  const button = this;
-  button.disabled = true;
-  let uploadedCount = 0;
+  const details = {
+    date: document.getElementById("media-date-input").value,
+    occasion: document.getElementById("media-occasion-input").value.trim() || "Special Moment",
+    caption: document.getElementById("media-caption-input").value.trim(),
+    isHighlight: document.getElementById("media-highlight-input").checked
+  };
+  this.disabled = true;
+  let done = 0;
   for (let i = 0; i < files.length; i++) {
-    const file = files[i];
-    statusEl.textContent = "Uploading " + (i + 1) + " of " + files.length + "... please wait ⏳";
-    const isVideo = file.type.startsWith("video/");
+    statusEl.textContent = "Uploading " + (i + 1) + " of " + files.length + "... ⏳";
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", files[i]);
     formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
-
     try {
-      const uploadUrl = "https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/auto/upload";
-      const res = await fetch(uploadUrl, { method: "POST", body: formData });
+      const res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/auto/upload", { method: "POST", body: formData });
       const data = await res.json();
-
-      if (data.secure_url) {
-        await addDoc(collection(db, "memories"), {
-          url: data.secure_url,
-          type: isVideo ? "video" : "image",
-          date: dateVal,
-          occasion: occasion || "Special Moment",
-          caption: caption,
-          isHighlight: isHighlight
-        });
-        uploadedCount++;
-      }
+      if (!data.secure_url) throw new Error(data.error?.message || "Upload rejected");
+      await addDoc(collection(db, "memories"), Object.assign({
+        url: data.secure_url,
+        type: files[i].type.startsWith("video/") ? "video" : "image",
+        addedBy: auth.currentUser.email
+      }, details));
+      done++;
     } catch (err) {
-      console.error("Failed on file:", file.name, err);
+      console.error("Failed on file:", files[i].name, err);
     }
   }
-
-  statusEl.textContent = "Done! Uploaded " + uploadedCount + " of " + files.length + " memories! ❤️";
-  button.disabled = false;
+  statusEl.textContent = "Done! Uploaded " + done + " of " + files.length + " ❤️";
+  this.disabled = false;
   fileInput.value = "";
   document.getElementById("media-caption-input").value = "";
   await loadMemories();
 });
+
+// ---------- Edit a memory ----------
+let editingId = null;
+function canEdit(item) { return isAdmin || item.addedBy === auth.currentUser.email; }
+function openEdit(item) {
+  editingId = item.id;
+  document.getElementById("edit-date-input").value = item.date || "";
+  document.getElementById("edit-occasion-input").value = item.occasion || "";
+  document.getElementById("edit-caption-input").value = item.caption || "";
+  document.getElementById("edit-highlight-input").checked = !!item.isHighlight;
+  document.getElementById("edit-status").textContent = "";
+  show("edit-modal", true);
+}
+document.getElementById("close-edit-btn").addEventListener("click", function() { show("edit-modal", false); });
+async function changeMemory(action) {
+  try {
+    await action(doc(db, "memories", editingId));
+    show("edit-modal", false);
+    await loadMemories();
+  } catch (err) {
+    console.error(err);
+    document.getElementById("edit-status").textContent = "Could not save. Please try again.";
+  }
+}
+document.getElementById("save-edit-btn").addEventListener("click", function() {
+  changeMemory(function(ref) {
+    return updateDoc(ref, {
+      date: document.getElementById("edit-date-input").value,
+      occasion: document.getElementById("edit-occasion-input").value.trim(),
+      caption: document.getElementById("edit-caption-input").value.trim(),
+      isHighlight: document.getElementById("edit-highlight-input").checked
+    });
+  });
+});
+document.getElementById("delete-edit-btn").addEventListener("click", function() {
+  if (confirm("Delete this memory? This cannot be undone.")) changeMemory(deleteDoc);
+});
+
 document.getElementById("upload-song-btn").addEventListener("click", async function() {
   const title = document.getElementById("song-title-input").value.trim();
   const file = document.getElementById("song-file-input").files[0];
@@ -573,7 +678,7 @@ function renderAdminMediaList() {
   allMemories.forEach(function(item) {
     const row = document.createElement("div");
     row.className = "admin-list-item";
-    row.innerHTML = "<span>" + esc(item.date) + " - " + esc(item.caption || item.occasion || "Memory") + "</span>";
+    row.innerHTML = "<span>" + esc(item.date || "No date") + " - " + esc(item.caption || item.occasion || "Memory") + "</span>";
     const delBtn = document.createElement("button");
     delBtn.className = "delete-btn";
     delBtn.textContent = "Delete";
@@ -606,7 +711,11 @@ function startParticles() {
     christmas: ["❄️", "✨", "🎄"],
     valentine: ["❤️", "💖", "🌹"],
     birthday: ["🎉", "✨", "🎈"],
-    romantic: ["✨", "💫", "🤍"]
+    romantic: ["✨", "💫", "🤍"],
+    mybirthday: ["💙", "🎈", "✨"],
+    herbirthday: ["🩷", "🌸", "🎀"],
+    halloween: ["🎃", "🦇", "👻"],
+    newyear: ["🎆", "✨", "🎉"]
   };
   const icons = symbols[theme] || symbols.christmas;
 
@@ -624,7 +733,6 @@ function startParticles() {
 // ==========================================
 // 8. INTERACTIVE SURPRISES (COUNTER, ENVELOPES, WHEEL)
 // ==========================================
-const ANNIVERSARY_DATE = "2025-12-25"; // Change to your anniversary date (YYYY-MM-DD)
 
 function updateRelationshipTimer() {
   const start = new Date(ANNIVERSARY_DATE + "T00:00:00");
@@ -648,10 +756,87 @@ setInterval(updateRelationshipTimer, 1000);
 updateRelationshipTimer();
 
 // Open When Envelopes
+// Edit these in your own words. Keep each letter inside the `backticks`.
+const OPEN_WHEN = {
+  sad: [
+    `Hey, my love. I'm sorry today feels heavy.
+
+You don't have to explain it or fix it right now. Cry if you need to. When you're ready, message me. I want to hear all of it. ❤️`,
+    `If your heart is tired, let it rest.
+
+A sad day doesn't make you weak, and you are never a burden to me. Drink some water, wrap yourself in a blanket, and let me keep you company.`,
+    `Remember that you are loved, even on the days you find it hard to feel.
+
+Look through our album for a bit. We've had so many good moments, and I want many more with you.`
+  ],
+  happy: [
+    `Yay! I love it when you're happy. 🥳
+
+Tell me everything, even the tiny details. Your good news is one of my favorite things to hear.`,
+    `Hold on to this feeling for a moment.
+
+You deserve it. Take a picture, add it to our album, and let's remember today together. 📸`,
+    `I bet you're smiling right now, and I wish I could see it.
+
+Go enjoy your happiness fully. I'm cheering for you, always.`
+  ],
+  disappointed: [
+    `I'm sorry it didn't go the way you hoped.
+
+It's okay to feel let down. You cared and you tried, and that matters. One result doesn't decide who you are.`,
+    `If I'm the one who disappointed you, I want to know.
+
+Tell me when you're ready. I'll listen without arguing first, because how you feel matters to me.`,
+    `Not today doesn't mean not ever.
+
+Rest first. Later, if you want, we can think about the next step together. I'm still proud of you.`
+  ],
+  angry: [
+    `It's okay to be angry. Your feelings are real.
+
+Take a slow breath in, hold it, and let it out. Take all the time you need. I'm ready to listen when you are.`,
+    `If you're angry at me, you don't have to pretend you're fine.
+
+Cool down first, then tell me honestly. I'd rather understand you than win an argument.`,
+    `Whatever happened, I'm on your team.
+
+Write it all down, take a short walk, or put on a song. Then come and rant to me if you want. 🫂`
+  ],
+  miss: [
+    `I miss you too. 🥺
+
+Close your eyes and think of our favorite moment. Then send me a message so I know you're thinking of me.`,
+    `Distance or busy days don't change how I feel.
+
+Open our album, press play on a song, and pretend I'm right beside you.`,
+    `Let's plan the next time we see each other.
+
+Spin the date wheel below and save the result for us. 🎡`
+  ],
+  sleep: [
+    `Still awake, love?
+
+Put your worries down for tonight. They can wait until morning. Breathe slowly and let your shoulders relax. 🌙`,
+    `Here's your bedtime job: think of three nice things from today, even very small ones.
+
+Then close your eyes. Goodnight, my love.`,
+    `You've done enough for today.
+
+Dim your screen, get comfortable, and rest. I hope you dream of something sweet. 💤`
+  ]
+};
+const letterQueues = {};
+
+// Shows every letter for a mood once, in random order, before repeating
 document.querySelectorAll(".envelope-btn").forEach(function(btn) {
   btn.addEventListener("click", function() {
+    const mood = btn.dataset.mood;
     const box = document.getElementById("envelope-display");
-    box.textContent = btn.dataset.msg;
+    if (!letterQueues[mood] || !letterQueues[mood].length) {
+      letterQueues[mood] = shuffle(OPEN_WHEN[mood]);
+      if (letterQueues[mood].length > 1 && letterQueues[mood][0] === box.textContent) letterQueues[mood].reverse();
+    }
+    box.textContent = letterQueues[mood].shift();
     box.classList.remove("hidden");
   });
 });
