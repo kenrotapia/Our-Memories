@@ -199,6 +199,12 @@ function esc(value) {
   });
 }
 
+// "2024-11-01" -> "Nov 1, 2024"
+function niceDate(value) {
+  if (!value) return "No date yet";
+  return new Date(value + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 function shuffle(list) {
   const a = list.slice();
   for (let i = a.length - 1; i > 0; i--) {
@@ -221,7 +227,7 @@ function populateOccasionFilter() {
 
 let currentBookPage = 1;
 let isBookMode = true;
-const PHOTOS_PER_PAGE = 4;
+const PHOTOS_PER_PAGE = 2; // one photo on each side of the open book
 
 document.getElementById("occasion-filter").addEventListener("change", function(e) {
   currentBookPage = 1;
@@ -306,7 +312,7 @@ function renderAlbum(filterOccasion) {
     card.innerHTML = mediaTag +
       '<div class="memory-info">' +
         '<div class="memory-meta">' +
-          '<span>📅 ' + esc(item.date || "No date yet") + '</span>' +
+          '<span>📅 ' + esc(niceDate(item.date)) + '</span>' +
           '<span>' + esc(item.occasion) + '</span>' +
         '</div>' +
         '<p class="memory-caption">' + esc(item.caption) + '</p>' +

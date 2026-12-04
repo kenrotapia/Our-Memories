@@ -395,3 +395,42 @@ select option { color: #000; }
 .edit-btn { margin-top: 8px; padding: 6px 12px; border-radius: 8px; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; font-family: inherit; }
 
 .envelope-display { white-space: pre-line; background: rgba(0,0,0,0.25); border-radius: 12px; padding: 16px; }
+
+/* ===== Open book (phones and computers) ===== */
+.album-grid.book-mode {
+  grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; align-items: stretch;
+  width: 100%; max-width: 820px; min-height: 380px; margin: 0 auto 8px; padding: 0;
+  background: #fdf6e3; border: 8px solid #4a2511; border-radius: 12px; overflow: hidden;
+  box-shadow: 0 6px 0 #e8dcc0, 0 11px 0 #4a2511, 0 22px 36px rgba(0,0,0,0.55);
+}
+.album-grid.book-mode::before {
+  content: ""; display: block; position: absolute; top: 0; bottom: 0; left: 50%; width: 36px;
+  transform: translateX(-50%); z-index: 3; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(0,0,0,0.12) 35%, rgba(0,0,0,0.4) 50%, rgba(0,0,0,0.12) 65%, transparent);
+}
+.album-grid.book-mode .memory-card,
+.album-grid.book-mode .memory-card:nth-child(even),
+.album-grid.book-mode .memory-card:hover {
+  width: auto; transform: none; border: none; border-radius: 0; box-shadow: none;
+  background: linear-gradient(90deg, #fdf6e3 80%, #eadfc4); padding: 16px 14px 16px 10px;
+}
+.album-grid.book-mode .memory-card:nth-child(even) { background: linear-gradient(270deg, #fdf6e3 80%, #eadfc4); padding: 16px 10px 16px 14px; }
+.album-grid.book-mode .memory-card img, .album-grid.book-mode .memory-card video {
+  height: auto; aspect-ratio: 3 / 4; border: 5px solid #fff; box-shadow: 0 3px 10px rgba(0,0,0,0.25); transform: rotate(-1.5deg);
+}
+.album-grid.book-mode .memory-card:nth-child(even) img, .album-grid.book-mode .memory-card:nth-child(even) video { transform: rotate(1.5deg); }
+.album-grid.book-mode .memory-info { padding: 10px 2px 0; text-align: center; }
+.album-grid.book-mode .memory-meta { flex-direction: column; gap: 2px; font-size: 0.72rem; }
+.album-grid.book-mode .memory-caption { font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+.album-grid.book-mode .edit-btn { font-size: 0.75rem; padding: 4px 10px; }
+.album-grid.book-mode.page-turn-next { animation: bookNext 0.6s ease; transform-origin: center; }
+.album-grid.book-mode.page-turn-prev { animation: bookPrev 0.6s ease; transform-origin: center; }
+@keyframes bookNext { from { transform: perspective(1200px) rotateY(-35deg); opacity: 0.4; } }
+@keyframes bookPrev { from { transform: perspective(1200px) rotateY(35deg); opacity: 0.4; } }
+
+@media (max-width: 649px) {
+  .glass-header { background: #0b1a12; }
+  .header-top h1 { font-size: 1.4rem; }
+  #gallery-tab { padding: 0 10px; }
+  .book-controls .secondary-btn { padding: 9px 10px; font-size: 0.8rem; }
+}
