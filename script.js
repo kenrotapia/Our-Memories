@@ -9,7 +9,7 @@ import {
 // ==========================================
 // 1. YOUR CONFIG (EDIT HERE)
 // ==========================================
-const ADMIN_EMAIL = "YOUR_EMAIL@example.com"; // Your login email (lowercase)
+const ADMIN_EMAIL = "kenrotapia4@gmail.com"; // Your login email (lowercase)
 
 const CLOUDINARY_CLOUD_NAME = "nc4fxae4";
 const CLOUDINARY_UPLOAD_PRESET = "gift_album";
