@@ -2,10 +2,10 @@
 <html lang="en" data-theme="christmas">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Our Memory Album</title>
   <link rel="stylesheet" href="style.css" />
-  <link href="https://googleapis.com" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
   <!-- Floating Seasonal Particles -->
@@ -16,8 +16,9 @@
     <div class="glass-card lock-box">
       <div class="lock-icon">🎁</div>
       <h1 id="lock-title">A Special Gift For You</h1>
-      <p>Enter our secret passcode to open</p>
-      <input type="password" id="passcode-input" placeholder="Enter passcode..." />
+      <p>Log in to open our memories</p>
+      <input type="email" id="email-input" placeholder="Email" autocomplete="username" />
+      <input type="password" id="password-input" placeholder="Password" autocomplete="current-password" />
       <button id="unlock-btn" class="primary-btn">Unlock Memories</button>
       <p id="lock-error" class="error-text"></p>
     </div>
@@ -29,13 +30,15 @@
     <header class="glass-header">
       <div class="header-top">
         <h1 id="site-title" class="script-font">Merry Christmas, My Love</h1>
-        <button id="admin-toggle-btn" class="icon-btn" title="Admin Settings">⚙️</button>
+        <button id="admin-toggle-btn" class="icon-btn" title="Admin Settings" hidden>⚙️</button>
+        <button id="logout-btn" class="secondary-btn">Log out</button>
       </div>
       <nav class="nav-tabs">
         <button class="tab-btn active" data-tab="gallery-tab">📸 Our Album</button>
         <button class="tab-btn" data-tab="highlights-tab">✨ Best Moments</button>
         <button class="tab-btn" data-tab="game-tab">🧩 Memory Game</button>
         <button class="tab-btn" data-tab="fun-tab">💌 Surprises</button>
+        <button class="tab-btn" data-tab="notes-tab">📝 Love Notes</button>
       </nav>
     </header>
 
@@ -47,8 +50,15 @@
       </div>
     </section>
 
+    <section class="container">
+      <div class="glass-card countdown-card">
+        <p id="countdown-text"></p>
+        <button id="surprise-btn" class="secondary-btn">🎲 Surprise memory</button>
+      </div>
+    </section>
+
     <!-- TAB 1: Main Chronological Photo & Video Album -->
-        <main id="gallery-tab" class="container tab-content active">
+    <main id="gallery-tab" class="container tab-content active">
       <div class="filter-bar">
         <label for="occasion-filter">Chapter:</label>
         <select id="occasion-filter">
@@ -65,7 +75,7 @@
       </div>
 
       <div id="album-grid" class="album-grid book-mode">
-        <p class="empty-msg">No memories uploaded yet. Click ⚙️ to add your first photos!</p>
+        <p class="empty-msg">No memories uploaded yet. </p>
       </div>
     </main>
 
@@ -100,6 +110,45 @@
       </div>
     </section>
 
+    <!-- TAB 4: Surprises -->
+    <section id="fun-tab" class="container tab-content hidden">
+      <div class="glass-card fun-card">
+        <h2 class="script-font">Together For ⏳</h2>
+        <div class="timer">
+          <div><strong id="t-days">0</strong><span>days</span></div>
+          <div><strong id="t-hours">0</strong><span>hours</span></div>
+          <div><strong id="t-mins">0</strong><span>mins</span></div>
+          <div><strong id="t-secs">0</strong><span>secs</span></div>
+        </div>
+      </div>
+      <div class="glass-card fun-card">
+        <h2 class="script-font">Open When... 💌</h2>
+        <div class="envelopes">
+          <button class="secondary-btn envelope-btn" data-msg="Close your eyes and remember I'm always on your side. ❤️">You're sad</button>
+          <button class="secondary-btn envelope-btn" data-msg="I miss you too. Look through our album until I see you again. 🥰">You miss me</button>
+          <button class="secondary-btn envelope-btn" data-msg="You've done enough for today. Rest well, my love. 🌙">You can't sleep</button>
+        </div>
+        <p id="envelope-display" class="envelope-display hidden" aria-live="polite"></p>
+      </div>
+      <div class="glass-card fun-card">
+        <h2 class="script-font">Date Night Wheel 🎡</h2>
+        <div class="wheel-wrap"><div id="date-wheel" class="date-wheel"></div></div>
+        <button id="spin-wheel-btn" class="primary-btn">Spin the Wheel</button>
+        <p id="wheel-result" class="status-text" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <!-- TAB 5: Love Notes -->
+    <section id="notes-tab" class="container tab-content hidden">
+      <div class="glass-card fun-card">
+        <h2 class="script-font">Love Notes 📝</h2>
+        <textarea id="note-input" rows="3" maxlength="500" placeholder="Write something sweet..."></textarea>
+        <button id="send-note-btn" class="primary-btn">Send Note 💕</button>
+        <p id="note-status" class="status-text" aria-live="polite"></p>
+      </div>
+      <div id="notes-list"></div>
+    </section>
+
     <!-- Floating Music Player -->
     <div class="music-bar glass-card">
       <button id="play-pause-btn" class="music-btn">▶️</button>
@@ -108,20 +157,6 @@
         <select id="song-selector"></select>
       </div>
       <audio id="bg-audio" loop></audio>
-    </div>
-  </div>
-
-  <!-- Admin PIN Modal -->
-  <div id="pin-modal" class="overlay-screen hidden">
-    <div class="glass-card lock-box">
-      <h2>Admin Mode 🔒</h2>
-      <p>Enter your Admin PIN to edit & upload</p>
-      <input type="password" id="admin-pin-input" placeholder="Admin PIN..." />
-      <div class="modal-actions">
-        <button id="verify-pin-btn" class="primary-btn">Enter</button>
-        <button id="close-pin-btn" class="secondary-btn">Cancel</button>
-      </div>
-      <p id="pin-error" class="error-text"></p>
     </div>
   </div>
 
@@ -185,6 +220,10 @@
     <div class="lightbox-content">
       <button id="close-lightbox" class="icon-btn lightbox-close">✖️</button>
       <div id="lightbox-media"></div>
+      <div class="lightbox-nav">
+        <button id="lightbox-prev" class="secondary-btn">❮</button>
+        <button id="lightbox-next" class="secondary-btn">❯</button>
+      </div>
       <p id="lightbox-caption"></p>
     </div>
   </div>
