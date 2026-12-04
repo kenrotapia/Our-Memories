@@ -434,3 +434,25 @@ select option { color: #000; }
   #gallery-tab { padding: 0 10px; }
   .book-controls .secondary-btn { padding: 9px 10px; font-size: 0.8rem; }
 }
+
+/* Computer: 4 photos, two on each page */
+@media (min-width: 650px) {
+  .album-grid.book-mode { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 968px; }
+  .album-grid.book-mode .memory-card { background: #fdf6e3; padding: 18px 10px; }
+  .album-grid.book-mode .memory-card:nth-child(even) { background: #fdf6e3; padding: 18px 10px; }
+}
+
+/* Single page turning around the spine */
+.album-grid.book-mode { perspective: 1800px; }
+.held, .sheet { position: absolute; top: 0; bottom: 0; width: 50%; }
+.held, .face { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: #fdf6e3; overflow: hidden; }
+.held { z-index: 2; pointer-events: none; }
+.held.on-left { left: 0; }
+.held.on-right { left: 50%; }
+.sheet { z-index: 4; transform-style: preserve-3d; pointer-events: none; }
+.face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 22px rgba(0,0,0,0.3); }
+.face.back { transform: rotateY(180deg); }
+.sheet.turn-next { left: 50%; transform-origin: left center; animation: sheetNext 0.9s ease-in-out forwards; }
+.sheet.turn-prev { left: 0; transform-origin: right center; animation: sheetPrev 0.9s ease-in-out forwards; }
+@keyframes sheetNext { to { transform: rotateY(-180deg); } }
+@keyframes sheetPrev { to { transform: rotateY(180deg); } }

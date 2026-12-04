@@ -227,7 +227,13 @@ function populateOccasionFilter() {
 
 let currentBookPage = 1;
 let isBookMode = true;
-const PHOTOS_PER_PAGE = 2; // one photo on each side of the open book
+const wideScreen = window.matchMedia("(min-width: 650px)");
+let PHOTOS_PER_PAGE = wideScreen.matches ? 4 : 2; // computer: 4, phone: 2
+wideScreen.addEventListener("change", function() {
+  PHOTOS_PER_PAGE = wideScreen.matches ? 4 : 2;
+  currentBookPage = 1;
+  renderAlbum(document.getElementById("occasion-filter").value);
+});
 
 document.getElementById("occasion-filter").addEventListener("change", function(e) {
   currentBookPage = 1;
@@ -250,18 +256,36 @@ document.getElementById("toggle-view-btn").addEventListener("click", function() 
   renderAlbum(document.getElementById("occasion-filter").value);
 });
 
-function triggerPageFlip(directionClass) {
+// Turns only one page of the book, around the middle spine
+function turnPage(direction, render) {
   const grid = document.getElementById("album-grid");
-  grid.classList.remove("page-turn-next", "page-turn-prev");
-  void grid.offsetWidth; // Restart animation cleanly
-  grid.classList.add(directionClass);
+  grid.querySelectorAll(".sheet, .held").forEach(function(el) { el.remove(); });
+  const copy = function() { return Array.from(grid.querySelectorAll(":scope > .memory-card")).map(function(c) { return c.cloneNode(true); }); };
+  const before = copy();
+  render();
+  const after = copy();
+  if (!isBookMode || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const half = PHOTOS_PER_PAGE / 2;
+  const next = direction === "next";
+  const page = function(className, cards, side) {
+    const el = document.createElement("div");
+    el.className = className;
+    const items = side === "left" ? cards.slice(0, half) : cards.slice(half);
+    items.forEach(function(c) { el.appendChild(c.cloneNode(true)); });
+    return el;
+  };
+  const held = page("held " + (next ? "on-left" : "on-right"), before, next ? "left" : "right");
+  const sheet = document.createElement("div");
+  sheet.className = "sheet " + (next ? "turn-next" : "turn-prev");
+  sheet.append(page("face front", before, next ? "right" : "left"), page("face back", after, next ? "left" : "right"));
+  grid.append(held, sheet);
+  sheet.addEventListener("animationend", function() { held.remove(); sheet.remove(); });
 }
 
 document.getElementById("prev-page-btn").addEventListener("click", function() {
   if (currentBookPage > 1) {
     currentBookPage--;
-    renderAlbum(document.getElementById("occasion-filter").value);
-    triggerPageFlip("page-turn-prev");
+    turnPage("prev", function() { renderAlbum(document.getElementById("occasion-filter").value); });
   }
 });
 
@@ -274,8 +298,7 @@ document.getElementById("next-page-btn").addEventListener("click", function() {
 
   if (currentBookPage < totalPages) {
     currentBookPage++;
-    renderAlbum(filterOccasion);
-    triggerPageFlip("page-turn-next");
+    turnPage("next", function() { renderAlbum(filterOccasion); });
   }
 });
 
