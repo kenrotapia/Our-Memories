@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Our Memory Album</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" href="icon-192.png" />
+  <meta name="theme-color" content="#0b1a12" />
   <link rel="stylesheet" href="style.css" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
@@ -34,16 +38,22 @@
         <button id="logout-btn" class="secondary-btn">Log out</button>
       </div>
       <nav class="nav-tabs">
+        <button class="tab-btn" data-tab="story-tab">🗺️ Our Story</button>
         <button class="tab-btn active" data-tab="gallery-tab">📸 Our Album</button>
         <button class="tab-btn" data-tab="highlights-tab">✨ Best Moments</button>
         <button class="tab-btn" data-tab="game-tab">🧩 Memory Game</button>
         <button class="tab-btn" data-tab="fun-tab">💌 Surprises</button>
         <button class="tab-btn" data-tab="notes-tab">📝 Love Notes</button>
+        <button class="tab-btn" data-tab="us-tab">💑 Us</button>
       </nav>
     </header>
 
     <!-- Love Letter Box -->
-    <div id="sticker-strip" class="container sticker-strip" aria-hidden="true"></div>
+    <div id="sticker-strip" class="container sticker-strip"></div>
+    <div class="container sticker-area">
+      <p id="sticker-hint"></p>
+      <p id="sticker-message" class="glass-card hidden" aria-live="polite"></p>
+    </div>
 
     <section class="container">
       <div class="glass-card love-letter-card">
@@ -55,12 +65,17 @@
     <section class="container">
       <div class="glass-card countdown-card">
         <p id="countdown-text"></p>
+        <p id="reason-text" class="reason-text"></p>
         <button id="surprise-btn" class="secondary-btn">🎲 Surprise memory</button>
       </div>
     </section>
 
     <!-- TAB 1: Main Chronological Photo & Video Album -->
     <main id="gallery-tab" class="container tab-content active">
+      <div id="onthisday" class="glass-card onthisday hidden">
+        <h3 id="onthisday-title"></h3>
+        <div id="onthisday-list" class="onthisday-list"></div>
+      </div>
       <div class="filter-bar">
         <label for="occasion-filter">Chapter:</label>
         <select id="occasion-filter">
@@ -102,6 +117,7 @@
       <div class="glass-card game-wrapper">
         <h2 class="script-font">Match Our Memories 🧩</h2>
         <p>Flip the cards to match pairs of our photos!</p>
+        <p id="best-score" class="status-text"></p>
         <div class="game-stats">
           <span>Moves: <strong id="move-count">0</strong></span>
           <button id="restart-game-btn" class="secondary-btn">Shuffle & Restart</button>
@@ -155,8 +171,41 @@
       <div id="notes-list"></div>
     </section>
 
+    <!-- Our Story: yearly recap on top, timeline below -->
+    <section id="story-tab" class="container tab-content hidden">
+      <div class="glass-card fun-card">
+        <h2 class="script-font">Year-End Recap 🎬</h2>
+        <div id="recap-buttons" class="envelopes"></div>
+      </div>
+      <div class="glass-card">
+        <h2 class="script-font story-title">Our Story 🗺️</h2>
+        <div id="timeline"></div>
+      </div>
+    </section>
+
+    <!-- TAB 6: Bucket List & Love Coupons -->
+    <section id="us-tab" class="container tab-content hidden">
+      <div class="glass-card fun-card">
+        <h2 class="script-font">Our Bucket List ✅</h2>
+        <div class="row-form">
+          <input type="text" id="bucket-input" maxlength="150" placeholder="Something we should do together..." />
+          <button id="bucket-add-btn" class="secondary-btn">Add</button>
+        </div>
+        <div id="bucket-list"></div>
+      </div>
+      <div class="glass-card fun-card">
+        <h2 class="script-font">Love Coupons 🎟️</h2>
+        <div id="coupon-form" class="row-form hidden">
+          <input type="text" id="coupon-input" maxlength="100" placeholder="e.g. One free back rub" />
+          <button id="coupon-add-btn" class="secondary-btn">Give</button>
+        </div>
+        <div id="coupon-list"></div>
+      </div>
+    </section>
+
     <!-- Floating Music Player -->
-    <div class="music-bar glass-card">
+    <div id="music-bar" class="music-bar glass-card mini">
+      <button id="music-size-btn" class="icon-btn" aria-label="Show or hide song list">🎵</button>
       <button id="play-pause-btn" class="music-btn">▶️</button>
       <div class="song-info">
         <span id="current-song-title">No song selected</span>
@@ -198,6 +247,14 @@
         <button id="save-settings-btn" class="primary-btn">Save Settings</button>
       </div>
 
+      <div class="admin-section">
+        <h3>✍️ Letters, Secrets &amp; Date Ideas</h3>
+        <p class="hint">Saved privately online. Separate letters with a line containing only ---</p>
+        <div id="content-editor"></div>
+        <button id="save-content-btn" class="primary-btn">Save My Words</button>
+        <p id="content-status" class="status-text" aria-live="polite"></p>
+      </div>
+
       <!-- 2. Add Song to Playlist -->
       <div class="admin-section">
         <h3>2. Add Song (MP3 File)</h3>
@@ -213,6 +270,26 @@
         <div id="admin-media-list" class="admin-list"></div>
       </div>
     </div>
+  </div>
+
+  <!-- Recap player -->
+  <div id="recap" class="hidden" role="dialog" aria-label="Year recap">
+    <div id="recap-stage"></div>
+    <div class="recap-controls">
+      <select id="recap-song" aria-label="Recap music"></select>
+      <button id="recap-pause" class="secondary-btn">⏸ Pause</button>
+      <button id="recap-skip" class="secondary-btn">Next ❯</button>
+      <button id="recap-close" class="secondary-btn">✖ Close</button>
+    </div>
+  </div>
+
+  <!-- Book cover -->
+  <div id="book-cover" class="overlay-screen hidden">
+    <button id="open-book-btn" class="cover">
+      <span class="cover-heart">💞</span>
+      <span class="script-font cover-title">Our Memories</span>
+      <span>Tap to open</span>
+    </button>
   </div>
 
   <!-- Add Photos (both accounts) -->
@@ -263,6 +340,13 @@
         <button id="lightbox-next" class="secondary-btn">❯</button>
       </div>
       <p id="lightbox-caption"></p>
+      <a id="download-btn" class="secondary-btn download-btn" target="_blank" rel="noopener" download>⬇️ Download</a>
+      <div id="reaction-bar" class="reaction-bar"></div>
+      <div id="comment-list" class="comment-list"></div>
+      <div class="row-form">
+        <input type="text" id="comment-input" maxlength="300" placeholder="Write a comment..." />
+        <button id="comment-send-btn" class="secondary-btn">Send</button>
+      </div>
     </div>
   </div>
 

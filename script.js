@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc, updateDoc
+  getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc, updateDoc, query, where
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut
@@ -89,6 +89,10 @@ async function initApp() {
   try {
     await Promise.all([loadMemories(), loadSongs()]);
     loadNotes();
+    loadContent();
+    loadBucket();
+    loadCoupons();
+    showCover();
   } catch (err) {
     console.error("Error loading content:", err);
     document.getElementById("album-grid").innerHTML = '<p class="empty-msg">Could not load our memories. Please check your internet and refresh.</p>';
@@ -153,23 +157,58 @@ const STICKERS = {
   birthday: "🎂 🎈 🎁 🎉 🥳", romantic: "🌹 💞 🧸 🌙 💌"
 };
 
+// Secret messages: one per sticker. Edit these in your own words.
+const STICKER_MESSAGES = [
+  `You're my favorite notification. 💌`,
+  `I'm so lucky I get to make memories with you. 🥰`,
+  `Reminder: you are loved, today and every day. ❤️`,
+  `I hope something makes you smile today. If not, come find me. 😊`,
+  `Thank you for being you. 🌷`
+];
+// Unlocked after all five stickers are tapped
+let SECRET_LETTER = `🎁 You found them all!
+
+My love, you took the time to open every little surprise. Thank you for every laugh, every story and every day you've shared with me.
+
+I want to keep filling this album with you.
+
+I love you. ❤️`;
+
 function placeStickers(theme) {
   const strip = document.getElementById("sticker-strip");
+  const hint = document.getElementById("sticker-hint");
+  const box = document.getElementById("sticker-message");
+  const found = new Set();
   strip.innerHTML = "";
-  (STICKERS[theme] || STICKERS.romantic).split(" ").forEach(function(icon) {
-    const s = document.createElement("span");
+  box.classList.add("hidden");
+  hint.textContent = "Tap the stickers, each one hides a secret 🤫";
+  (STICKERS[theme] || STICKERS.romantic).split(" ").forEach(function(icon, i) {
+    const s = document.createElement("button");
+    s.type = "button";
     s.textContent = icon;
+    s.setAttribute("aria-label", "Secret sticker " + (i + 1));
     s.addEventListener("click", function() {
       s.classList.remove("pop");
       void s.offsetWidth;
-      s.classList.add("pop");
+      s.classList.add("pop", "found");
+      const isNew = !found.has(i);
+      found.add(i);
+      const complete = found.size === STICKER_MESSAGES.length;
+      box.textContent = complete && isNew ? STICKER_MESSAGES[i] + "\n\n" + SECRET_LETTER : STICKER_MESSAGES[i];
+      box.classList.remove("hidden");
+      hint.textContent = complete ? "All secrets found! 🎉" : "Secrets found: " + found.size + " of " + STICKER_MESSAGES.length;
     });
     strip.appendChild(s);
   });
 }
 
+let stickerTheme = null;
+
 function applyTheme(theme) {
-  placeStickers(theme);
+  if (theme !== stickerTheme) {
+    stickerTheme = theme;
+    placeStickers(theme);
+  }
   document.documentElement.setAttribute("data-theme", theme);
   startParticles();
 }
@@ -190,6 +229,8 @@ async function loadMemories() {
   setupSlideshow();
   setupMemoryGame();
   renderAdminMediaList();
+  showOnThisDay();
+  renderStory();
 }
 
 // Makes typed text safe to place inside HTML
@@ -358,6 +399,7 @@ let lightboxItem = null;
 
 function openLightbox(item) {
   lightboxItem = item;
+  loadSocial(item);
   const lb = document.getElementById("lightbox");
   const container = document.getElementById("lightbox-media");
   container.innerHTML = item.type === "video"
@@ -431,6 +473,8 @@ let flippedCards = [];
 let matchedPairs = 0;
 let moves = 0;
 let flipTimeout = null;
+const MAX_GAME_CARDS = 30;
+let currentPairs = 0;
 
 function setupMemoryGame() {
   const board = document.getElementById("memory-board");
@@ -448,7 +492,9 @@ function setupMemoryGame() {
     return;
   }
 
-  const chosen = shuffle(photos).slice(0, 6); // different photos each game
+  const chosen = shuffle(photos).slice(0, MAX_GAME_CARDS / 2); // different photos each game
+  currentPairs = chosen.length;
+  showBestScore();
   const deck = shuffle(chosen.concat(chosen));
 
   board.innerHTML = "";
@@ -480,6 +526,7 @@ function handleCardFlip(card, totalPairs) {
       matchedPairs++;
       if (matchedPairs === totalPairs) {
         document.getElementById("game-win-msg").classList.remove("hidden");
+        saveScore(totalPairs, moves);
       }
     } else {
       flipTimeout = setTimeout(function() {
@@ -884,22 +931,27 @@ let currentRotation = 0;
 const WHEEL_COLORS = ["#e63946", "#f4a261", "#2a9d8f", "#9d4edd", "#ff6b9a", "#457b9d"];
 const wheel = document.getElementById("date-wheel");
 const spinBtn = document.getElementById("spin-wheel-btn");
-const slice = 360 / dateIdeas.length;
 
-wheel.style.background = "conic-gradient(" + dateIdeas.map(function(_, i) {
-  return WHEEL_COLORS[i % WHEEL_COLORS.length] + " " + i * slice + "deg " + (i + 1) * slice + "deg";
-}).join(",") + ")";
-dateIdeas.forEach(function(idea, i) {
-  const label = document.createElement("span");
-  label.textContent = idea.split(" ")[0]; // the emoji
-  label.style.transform = "rotate(" + (i + 0.5) * slice + "deg) translateY(-80px)";
-  wheel.appendChild(label);
-});
+function buildWheel() {
+  const step = 360 / dateIdeas.length;
+  wheel.innerHTML = "";
+  wheel.style.background = "conic-gradient(" + dateIdeas.map(function(_, i) {
+    return WHEEL_COLORS[i % WHEEL_COLORS.length] + " " + i * step + "deg " + (i + 1) * step + "deg";
+  }).join(",") + ")";
+  dateIdeas.forEach(function(idea, i) {
+    const label = document.createElement("span");
+    const first = idea.split(" ")[0];
+    label.textContent = /\p{Extended_Pictographic}/u.test(first) ? first : String(i + 1);
+    label.style.transform = "rotate(" + (i + 0.5) * step + "deg) translateY(-80px)";
+    wheel.appendChild(label);
+  });
+}
+buildWheel();
 
 spinBtn.addEventListener("click", function() {
   const resultText = document.getElementById("wheel-result");
   const index = Math.floor(Math.random() * dateIdeas.length);
-  const target = 360 - (index + 0.5) * slice; // puts that slice under the pointer
+  const target = 360 - (index + 0.5) * (360 / dateIdeas.length); // puts that slice under the pointer
   currentRotation += 1440 + ((target - currentRotation) % 360 + 360) % 360;
   wheel.style.transform = "rotate(" + currentRotation + "deg)";
   resultText.textContent = "Spinning... 🎲";
@@ -945,7 +997,7 @@ function stepLightbox(dir) {
 document.getElementById("lightbox-prev").addEventListener("click", function() { stepLightbox(-1); });
 document.getElementById("lightbox-next").addEventListener("click", function() { stepLightbox(1); });
 document.addEventListener("keydown", function(e) {
-  if (document.getElementById("lightbox").classList.contains("hidden")) return;
+  if (document.getElementById("lightbox").classList.contains("hidden") || e.target.tagName === "INPUT") return;
   if (e.key === "ArrowLeft") stepLightbox(-1);
   if (e.key === "ArrowRight") stepLightbox(1);
 });
@@ -1021,4 +1073,543 @@ document.getElementById("send-note-btn").addEventListener("click", async functio
     status.textContent = "Could not send. Please try again.";
   }
   this.disabled = false;
+});
+
+// ==========================================
+// 12. HELPERS
+// ==========================================
+const el = function(id) { return document.getElementById(id); };
+function me() { return auth.currentUser.email; }
+function nameOf(email) { return email === me() ? "You" : "Your love 💖"; }
+async function readAll(source) {
+  const snap = await getDocs(source);
+  const items = [];
+  snap.forEach(function(d) { items.push(Object.assign({ id: d.id }, d.data())); });
+  return items;
+}
+function makeButton(label, className, action) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = className;
+  b.textContent = label;
+  b.addEventListener("click", async function() {
+    b.disabled = true;
+    try { await action(); }
+    catch (err) { console.error(err); alert("That did not work. Please try again."); }
+    b.disabled = false;
+  });
+  return b;
+}
+function makeRow(text, buttons, className) {
+  const row = document.createElement("div");
+  row.className = "list-row " + (className || "");
+  const span = document.createElement("span");
+  span.textContent = text;
+  row.append(span, ...buttons);
+  return row;
+}
+function emptyText(box, text) {
+  box.innerHTML = "";
+  const p = document.createElement("p");
+  p.className = "empty-msg";
+  p.textContent = text;
+  box.appendChild(p);
+}
+
+// ==========================================
+// 13. MY WORDS (edited from the admin panel)
+// ==========================================
+let reasons = [
+  "I love the way you make ordinary days feel special.",
+  "I love hearing you laugh.",
+  "I love that I can be myself with you.",
+  "I love how you care about the people around you.",
+  "I love every memory we've made, and the ones still coming.",
+  "I love your smile.",
+  "I love that you're you."
+];
+const DEFAULT_STICKERS = STICKER_MESSAGES.slice();
+const MOOD_NAMES = { sad: "Sad", happy: "Happy", disappointed: "Disappointed", angry: "Angry", miss: "Miss me", sleep: "Can't sleep" };
+
+function showReason() {
+  const now = new Date();
+  const day = Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
+  el("reason-text").textContent = "💗 Today's reason: " + reasons[day % reasons.length];
+}
+
+function splitLetters(text) {
+  return text.split(/^\s*---\s*$/m).map(function(t) { return t.trim(); }).filter(Boolean);
+}
+function splitLines(text) {
+  return text.split("\n").map(function(t) { return t.trim(); }).filter(Boolean);
+}
+
+const editorFields = Object.keys(MOOD_NAMES).map(function(mood) {
+  return { key: mood, label: "Open When: " + MOOD_NAMES[mood], get: function() { return OPEN_WHEN[mood].join("\n---\n"); } };
+}).concat([
+  { key: "stickers", label: "Sticker secrets (5, separated by ---)", get: function() { return STICKER_MESSAGES.join("\n---\n"); } },
+  { key: "secret", label: "Hidden final letter", get: function() { return SECRET_LETTER; } },
+  { key: "dates", label: "Date wheel ideas (one per line, 2 to 10)", get: function() { return dateIdeas.join("\n"); } },
+  { key: "reasons", label: "Reasons I love you (one per line)", get: function() { return reasons.join("\n"); } },
+  { key: "ending", label: "Year-End Recap ending message", get: function() { return recapEnding; } }
+]);
+
+function fillEditor() {
+  const box = el("content-editor");
+  box.innerHTML = "";
+  editorFields.forEach(function(f) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = f.label;
+    const area = document.createElement("textarea");
+    area.rows = 7;
+    area.id = "words-" + f.key;
+    area.value = f.get();
+    details.append(summary, area);
+    box.appendChild(details);
+  });
+}
+
+function applyContent(data) {
+  Object.keys(MOOD_NAMES).forEach(function(mood) {
+    const list = splitLetters(data[mood] || "");
+    if (list.length) { OPEN_WHEN[mood] = list; delete letterQueues[mood]; }
+  });
+  const stickers = splitLetters(data.stickers || "");
+  DEFAULT_STICKERS.forEach(function(fallback, i) { STICKER_MESSAGES[i] = stickers[i] || fallback; });
+  if (data.secret && data.secret.trim()) SECRET_LETTER = data.secret.trim();
+  const ideas = splitLines(data.dates || "").slice(0, 10);
+  if (ideas.length > 1) { dateIdeas.splice(0, dateIdeas.length, ...ideas); buildWheel(); }
+  const own = splitLines(data.reasons || "");
+  if (own.length) reasons = own;
+  if (data.ending && data.ending.trim()) recapEnding = data.ending.trim();
+  showReason();
+}
+
+async function loadContent() {
+  showReason();
+  try {
+    const snap = await getDoc(doc(db, "settings", "content"));
+    if (snap.exists()) applyContent(snap.data());
+    fillEditor();
+    el("save-content-btn").disabled = false;
+  } catch (err) {
+    // Saving stays off so defaults can never overwrite your saved words
+    console.error(err);
+    el("save-content-btn").disabled = true;
+    el("content-status").textContent = "Could not load your words. Refresh and try again.";
+  }
+}
+
+el("save-content-btn").addEventListener("click", async function() {
+  const data = {};
+  editorFields.forEach(function(f) { data[f.key] = el("words-" + f.key).value; });
+  try {
+    await setDoc(doc(db, "settings", "content"), data);
+    applyContent(data);
+    el("content-status").textContent = "Saved! 💌";
+  } catch (err) {
+    console.error(err);
+    el("content-status").textContent = "Could not save. Please try again.";
+  }
+});
+
+// ==========================================
+// 14. BOOK COVER & ON THIS DAY
+// ==========================================
+let coverShown = false;
+function showCover() {
+  if (coverShown) return;
+  coverShown = true;
+  el("open-book-btn").classList.remove("opening");
+  el("book-cover").classList.remove("hidden");
+}
+el("open-book-btn").addEventListener("click", function() {
+  this.classList.add("opening");
+  setTimeout(function() { el("book-cover").classList.add("hidden"); }, 900);
+});
+
+function showOnThisDay() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  const past = allMemories.filter(function(m) { return m.date && Number(m.date.slice(0, 4)) < now.getFullYear(); });
+  let found = past.filter(function(m) { return m.date.slice(5) === month + "-" + day; });
+  let title = "🗓️ On this day";
+  if (!found.length) {
+    found = past.filter(function(m) { return m.date.slice(5, 7) === month; });
+    title = "🗓️ This month, in past years";
+  }
+  el("onthisday").classList.toggle("hidden", !found.length);
+  el("onthisday-title").textContent = title;
+  const list = el("onthisday-list");
+  list.innerHTML = "";
+  found.slice(0, 10).forEach(function(item) {
+    const b = document.createElement("button");
+    b.type = "button";
+    const media = document.createElement(item.type === "video" ? "video" : "img");
+    media.src = item.url;
+    const label = document.createElement("small");
+    label.textContent = niceDate(item.date);
+    b.append(media, label);
+    b.addEventListener("click", function() { openLightbox(item); });
+    list.appendChild(b);
+  });
+}
+
+// ==========================================
+// 15. DOWNLOAD, REACTIONS & COMMENTS
+// ==========================================
+const REACTIONS = ["❤️", "😍", "😂", "🥺", "🔥"];
+
+async function loadSocial(item) {
+  el("download-btn").href = item.url.replace("/upload/", "/upload/fl_attachment/");
+  const bar = el("reaction-bar");
+  const list = el("comment-list");
+  bar.innerHTML = "";
+  list.innerHTML = "";
+  el("comment-input").value = "";
+  try {
+    const found = await Promise.all([
+      readAll(query(collection(db, "reactions"), where("memoryId", "==", item.id))),
+      readAll(query(collection(db, "comments"), where("memoryId", "==", item.id)))
+    ]);
+    if (lightboxItem.id !== item.id) return; // already moved to another photo
+    bar.innerHTML = "";
+    list.innerHTML = "";
+    const mine = found[0].find(function(r) { return r.author === me(); });
+    REACTIONS.forEach(function(emoji) {
+      const count = found[0].filter(function(r) { return r.emoji === emoji; }).length;
+      const active = mine && mine.emoji === emoji;
+      bar.appendChild(makeButton(emoji + (count ? " " + count : ""), "react-btn" + (active ? " active" : ""), async function() {
+        const ref = doc(db, "reactions", item.id + "_" + me());
+        if (active) await deleteDoc(ref);
+        else await setDoc(ref, { memoryId: item.id, author: me(), emoji: emoji });
+        await loadSocial(item);
+      }));
+    });
+    found[1].sort(function(a, b) { return a.createdAt - b.createdAt; }).forEach(function(c) {
+      const buttons = [];
+      if (isAdmin || c.author === me()) {
+        buttons.push(makeButton("✖", "icon-btn", async function() {
+          await deleteDoc(doc(db, "comments", c.id));
+          await loadSocial(item);
+        }));
+      }
+      list.appendChild(makeRow(nameOf(c.author) + ": " + c.text, buttons));
+    });
+  } catch (err) {
+    console.error(err);
+    list.textContent = "Reactions and comments could not load.";
+  }
+}
+
+el("comment-send-btn").addEventListener("click", async function() {
+  const text = el("comment-input").value.trim();
+  const item = lightboxItem;
+  if (!text || !item) return;
+  this.disabled = true;
+  try {
+    await addDoc(collection(db, "comments"), { memoryId: item.id, author: me(), text: text, createdAt: Date.now() });
+    await loadSocial(item);
+  } catch (err) {
+    console.error(err);
+    alert("Could not send the comment.");
+  }
+  this.disabled = false;
+});
+
+// ==========================================
+// 16. BUCKET LIST & LOVE COUPONS
+// ==========================================
+async function loadBucket() {
+  const box = el("bucket-list");
+  try {
+    const items = await readAll(collection(db, "bucket"));
+    items.sort(function(a, b) { return a.done - b.done || a.createdAt - b.createdAt; });
+    if (!items.length) return emptyText(box, "Add our first dream together ✨");
+    box.innerHTML = "";
+    items.forEach(function(item) {
+      const ref = doc(db, "bucket", item.id);
+      box.appendChild(makeRow(item.text, [
+        makeButton(item.done ? "Undo" : "Done ✔", "secondary-btn", async function() {
+          await updateDoc(ref, { done: !item.done });
+          await loadBucket();
+        }),
+        makeButton("✖", "icon-btn", async function() {
+          if (!confirm("Remove this from our list?")) return;
+          await deleteDoc(ref);
+          await loadBucket();
+        })
+      ], item.done ? "done" : ""));
+    });
+  } catch (err) {
+    console.error(err);
+    emptyText(box, "Could not load the bucket list.");
+  }
+}
+
+async function loadCoupons() {
+  const box = el("coupon-list");
+  el("coupon-form").classList.toggle("hidden", !isAdmin);
+  try {
+    const items = await readAll(collection(db, "coupons"));
+    items.sort(function(a, b) { return a.createdAt - b.createdAt; });
+    if (!items.length) return emptyText(box, "No coupons yet 🎟️");
+    box.innerHTML = "";
+    items.forEach(function(item) {
+      const ref = doc(db, "coupons", item.id);
+      const buttons = [];
+      if (!item.redeemedAt && !isAdmin) {
+        buttons.push(makeButton("Redeem", "secondary-btn", async function() {
+          if (!confirm("Use this coupon now?")) return;
+          await updateDoc(ref, { redeemedAt: Date.now() });
+          await loadCoupons();
+        }));
+      }
+      if (isAdmin) {
+        buttons.push(makeButton("✖", "icon-btn", async function() {
+          if (!confirm("Delete this coupon?")) return;
+          await deleteDoc(ref);
+          await loadCoupons();
+        }));
+      }
+      const status = item.redeemedAt ? " (used " + new Date(item.redeemedAt).toLocaleDateString() + ")" : "";
+      box.appendChild(makeRow("🎟️ " + item.title + status, buttons, "coupon" + (item.redeemedAt ? " done" : "")));
+    });
+  } catch (err) {
+    console.error(err);
+    emptyText(box, "Could not load the coupons.");
+  }
+}
+
+function addFrom(inputId, buttonId, save) {
+  el(buttonId).addEventListener("click", async function() {
+    const text = el(inputId).value.trim();
+    if (!text) return;
+    this.disabled = true;
+    try { await save(text); el(inputId).value = ""; }
+    catch (err) { console.error(err); alert("Could not save. Please try again."); }
+    this.disabled = false;
+  });
+}
+addFrom("bucket-input", "bucket-add-btn", async function(text) {
+  await addDoc(collection(db, "bucket"), { text: text, done: false, createdAt: Date.now() });
+  await loadBucket();
+});
+addFrom("coupon-input", "coupon-add-btn", async function(text) {
+  await addDoc(collection(db, "coupons"), { title: text, redeemedAt: 0, createdAt: Date.now() });
+  await loadCoupons();
+});
+el("us-tab") && document.querySelector('[data-tab="us-tab"]').addEventListener("click", function() { loadBucket(); loadCoupons(); });
+
+// ==========================================
+// 17. BEST SCORE & SMALL MUSIC PLAYER
+// ==========================================
+function scoreRef(email, pairs) { return doc(db, "scores", email + "_" + pairs); }
+
+async function showBestScore() {
+  const pairs = currentPairs;
+  try {
+    const scores = (await readAll(collection(db, "scores"))).filter(function(s) { return s.pairs === pairs; });
+    scores.sort(function(a, b) { return a.moves - b.moves; });
+    el("best-score").textContent = scores.length
+      ? "🏆 Best for " + pairs * 2 + " cards: " + scores.map(function(s) { return nameOf(s.author) + " " + s.moves + " moves"; }).join(" • ")
+      : "🏆 No best score yet. Set the first one!";
+  } catch (err) {
+    console.error(err);
+    el("best-score").textContent = "";
+  }
+}
+
+async function saveScore(pairs, count) {
+  try {
+    const ref = scoreRef(me(), pairs);
+    const old = await getDoc(ref);
+    if (!old.exists() || count < old.data().moves) await setDoc(ref, { author: me(), pairs: pairs, moves: count });
+    await showBestScore();
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+el("music-size-btn").addEventListener("click", function() { el("music-bar").classList.toggle("mini"); });
+
+// ==========================================
+// 18. OUR STORY: TIMELINE & YEAR-END RECAP
+// ==========================================
+var recapEnding = "Thank you for another year of memories.\nI can't wait for the next one with you. ❤️";
+
+const RECAP_STYLES = [
+  { name: "📼 Vintage Film", css: "vintage" },       // 2025
+  { name: "📸 Falling Polaroids", css: "polaroid" }, // 2026
+  { name: "🎞️ Cinematic Zoom", css: "cinema" },      // 2027
+  { name: "💥 Upbeat Cuts", css: "party" }           // 2028, then repeats in new colors
+];
+function styleFor(year) {
+  const n = year - 2025;
+  const style = RECAP_STYLES[((n % 4) + 4) % 4];
+  return { name: style.name, css: style.css, hue: (Math.floor(n / 4) * 70) };
+}
+
+function datedMemories() { return allMemories.filter(function(m) { return m.date; }); }
+
+function renderStory() {
+  const items = datedMemories();
+  const years = Array.from(new Set(items.map(function(m) { return Number(m.date.slice(0, 4)); }))).sort(function(a, b) { return b - a; });
+  const now = new Date();
+  const buttons = el("recap-buttons");
+  buttons.innerHTML = "";
+  if (!years.length) emptyText(buttons, "Add dates to your photos to create a recap 📅");
+  years.forEach(function(year) {
+    const unlocked = year < now.getFullYear() || (year === now.getFullYear() && now.getMonth() === 11);
+    const open = unlocked || isAdmin;
+    const label = open ? "▶ Play " + year + " • " + styleFor(year).name + (unlocked ? "" : " (preview)") : "🔒 " + year + " unlocks in December";
+    const b = makeButton(label, "secondary-btn", async function() { startRecap(year); });
+    b.disabled = !open;
+    buttons.appendChild(b);
+  });
+
+  const line = el("timeline");
+  line.innerHTML = "";
+  const entries = items.map(function(m) { return { date: m.date, item: m }; });
+  entries.push({ date: ANNIVERSARY_DATE });
+  entries.sort(function(a, b) { return a.date.localeCompare(b.date); });
+  let month = "";
+  let strip = null;
+  entries.forEach(function(entry) {
+    const key = entry.date.slice(0, 7);
+    if (key !== month) {
+      month = key;
+      const title = document.createElement("h3");
+      title.textContent = new Date(key + "-01T00:00:00").toLocaleDateString("en-US", { month: "long", year: "numeric" });
+      strip = null;
+      line.appendChild(title);
+    }
+    if (!entry.item) {
+      const mark = document.createElement("p");
+      mark.className = "milestone";
+      mark.textContent = "💞 " + niceDate(entry.date) + ": the day our story became ours";
+      line.appendChild(mark);
+      strip = null;
+      return;
+    }
+    if (!strip) {
+      strip = document.createElement("div");
+      strip.className = "onthisday-list wrap";
+      line.appendChild(strip);
+    }
+    const b = document.createElement("button");
+    b.type = "button";
+    const media = document.createElement(entry.item.type === "video" ? "video" : "img");
+    media.src = entry.item.url;
+    media.loading = "lazy";
+    const small = document.createElement("small");
+    small.textContent = entry.item.occasion || niceDate(entry.date);
+    b.append(media, small);
+    b.addEventListener("click", function() { openLightbox(entry.item); });
+    strip.appendChild(b);
+  });
+}
+document.querySelector('[data-tab="story-tab"]').addEventListener("click", renderStory);
+
+let recapSlides = [];
+let recapIndex = 0;
+let recapTimer = null;
+let recapPaused = false;
+
+function buildSlides(year) {
+  const list = datedMemories().filter(function(m) { return m.date.startsWith(String(year)); });
+  const counts = {};
+  list.forEach(function(m) { if (m.occasion) counts[m.occasion] = (counts[m.occasion] || 0) + 1; });
+  const top = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; })[0];
+  const videos = list.filter(function(m) { return m.type === "video"; }).length;
+  const slides = [{ text: "Our " + year + " 💞", time: 3500 }];
+  list.forEach(function(m) {
+    slides.push({ item: m, time: m.type === "video" ? 8000 : (m.isHighlight ? 5000 : 3000) });
+  });
+  slides.push({ text: list.length + " memories\n" + (list.length - videos) + " photos • " + videos + " videos" + (top ? "\nTop moment: " + top : ""), time: 4500 });
+  slides.push({ text: recapEnding, time: 0 });
+  return slides;
+}
+
+function showSlide() {
+  clearTimeout(recapTimer);
+  const slide = recapSlides[recapIndex];
+  const stage = el("recap-stage");
+  stage.innerHTML = "";
+  const frame = document.createElement("figure");
+  frame.className = "recap-slide";
+  frame.style.setProperty("--tilt", (recapIndex % 2 ? 4 : -4) + "deg");
+  if (slide.item) {
+    const media = document.createElement(slide.item.type === "video" ? "video" : "img");
+    media.src = slide.item.url;
+    if (slide.item.type === "video") {
+      media.muted = true;
+      media.playsInline = true;
+      media.autoplay = !recapPaused;
+    }
+    const caption = document.createElement("figcaption");
+    caption.textContent = niceDate(slide.item.date) + (slide.item.caption ? " • " + slide.item.caption : "");
+    frame.append(media, caption);
+  } else {
+    frame.classList.add("words");
+    frame.textContent = slide.text;
+  }
+  stage.appendChild(frame);
+  if (!recapPaused && slide.time) recapTimer = setTimeout(nextSlide, slide.time);
+}
+function nextSlide() {
+  if (recapIndex < recapSlides.length - 1) { recapIndex++; showSlide(); }
+}
+
+function playRecapSong() {
+  const choice = el("recap-song").value;
+  if (!choice) return audioEl.pause();
+  if (songSelector.value !== choice || !audioEl.src) {
+    songSelector.value = choice;
+    setSong(choice, songSelector.options[songSelector.selectedIndex].text);
+  }
+  audioEl.play().catch(console.error);
+}
+
+function startRecap(year) {
+  const style = styleFor(year);
+  recapSlides = buildSlides(year);
+  recapIndex = 0;
+  recapPaused = false;
+  el("recap-pause").textContent = "⏸ Pause";
+  el("recap").className = style.css;
+  el("recap-stage").style.filter = "hue-rotate(" + style.hue + "deg)";
+  const select = el("recap-song");
+  select.innerHTML = "";
+  Array.from(songSelector.options).forEach(function(o) { select.add(new Option("🎵 " + o.text, o.value)); });
+  select.add(new Option("🔇 No music", ""));
+  select.value = songSelector.value || "";
+  playRecapSong();
+  showSlide();
+}
+
+el("recap-song").addEventListener("change", playRecapSong);
+el("recap-skip").addEventListener("click", nextSlide);
+el("recap-pause").addEventListener("click", function() {
+  recapPaused = !recapPaused;
+  this.textContent = recapPaused ? "▶ Resume" : "⏸ Pause";
+  const video = el("recap-stage").querySelector("video");
+  el("recap").classList.toggle("paused", recapPaused);
+  if (recapPaused) {
+    clearTimeout(recapTimer);
+    audioEl.pause();
+    if (video) video.pause();
+  } else {
+    playRecapSong();
+    if (video) video.play().catch(console.error);
+    if (recapSlides[recapIndex].time) recapTimer = setTimeout(nextSlide, recapSlides[recapIndex].time);
+  }
+});
+el("recap-close").addEventListener("click", function() {
+  clearTimeout(recapTimer);
+  audioEl.pause();
+  el("recap-stage").innerHTML = "";
+  el("recap").className = "hidden";
 });
