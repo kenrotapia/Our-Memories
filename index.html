@@ -203,6 +203,8 @@
       </div>
     </section>
 
+    <button id="mini-tree" class="mini-tree hidden" aria-label="Open our Christmas tree">🎄<small>Tap me</small></button>
+
     <!-- Floating Music Player -->
     <div id="music-bar" class="music-bar glass-card mini">
       <button id="music-size-btn" class="icon-btn" aria-label="Show or hide song list">🎵</button>
@@ -270,6 +272,21 @@
         <div id="admin-media-list" class="admin-list"></div>
       </div>
     </div>
+  </div>
+
+  <!-- Big Christmas tree -->
+  <div id="tree-screen" class="hidden" role="dialog" aria-label="Our Christmas tree">
+    <button id="close-tree" class="secondary-btn tree-close">✖ Close</button>
+    <div class="big-tree">
+      <button id="tree-star" aria-label="Christmas letter">⭐</button>
+      <div class="tree-body">
+        <div class="tree-shape"></div>
+        <div id="ornaments"></div>
+      </div>
+      <div class="tree-trunk"></div>
+    </div>
+    <button id="shuffle-tree" class="secondary-btn">🔄 Change ornaments</button>
+    <p id="tree-message" aria-live="polite"></p>
   </div>
 
   <!-- Recap player -->

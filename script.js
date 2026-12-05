@@ -93,6 +93,7 @@ async function initApp() {
     loadBucket();
     loadCoupons();
     showCover();
+    showMiniTree();
   } catch (err) {
     console.error("Error loading content:", err);
     document.getElementById("album-grid").innerHTML = '<p class="empty-msg">Could not load our memories. Please check your internet and refresh.</p>';
@@ -1151,6 +1152,7 @@ const editorFields = Object.keys(MOOD_NAMES).map(function(mood) {
   { key: "secret", label: "Hidden final letter", get: function() { return SECRET_LETTER; } },
   { key: "dates", label: "Date wheel ideas (one per line, 2 to 10)", get: function() { return dateIdeas.join("\n"); } },
   { key: "reasons", label: "Reasons I love you (one per line)", get: function() { return reasons.join("\n"); } },
+  { key: "xmas", label: "Christmas letter (opens Dec 25 on the tree star)", get: function() { return christmasLetter; } },
   { key: "ending", label: "Year-End Recap ending message", get: function() { return recapEnding; } }
 ]);
 
@@ -1182,6 +1184,7 @@ function applyContent(data) {
   if (ideas.length > 1) { dateIdeas.splice(0, dateIdeas.length, ...ideas); buildWheel(); }
   const own = splitLines(data.reasons || "");
   if (own.length) reasons = own;
+  if (data.xmas && data.xmas.trim()) christmasLetter = data.xmas.trim();
   if (data.ending && data.ending.trim()) recapEnding = data.ending.trim();
   showReason();
 }
@@ -1612,4 +1615,64 @@ el("recap-close").addEventListener("click", function() {
   audioEl.pause();
   el("recap-stage").innerHTML = "";
   el("recap").className = "hidden";
+});
+
+// ==========================================
+// 19. CHRISTMAS TREE
+// ==========================================
+var christmasLetter = "Merry Christmas, my love. 🎄\n\nEvery ornament on this tree is a memory with you, and you are my favorite gift. ❤️";
+
+function showMiniTree() {
+  // Appears in December; you can always see it from your account
+  el("mini-tree").classList.toggle("hidden", !(new Date().getMonth() === 11 || isAdmin));
+}
+
+function decorateTree() {
+  const box = el("ornaments");
+  box.innerHTML = "";
+  const chosen = shuffle(allMemories.filter(function(m) { return m.type !== "video"; })).slice(0, 15);
+  // Rows of 1, 2, 3, 4 and 5 ornaments, from top to bottom
+  let used = 0;
+  [1, 2, 3, 4, 5].forEach(function(size) {
+    const row = document.createElement("div");
+    row.className = "ornament-row";
+    for (let i = 0; i < size; i++) {
+      const item = chosen[used++];
+      const ball = document.createElement("button");
+      ball.type = "button";
+      ball.className = "ornament";
+      ball.style.animationDelay = (used % 5) * 0.35 + "s";
+      if (item) {
+        const img = document.createElement("img");
+        img.src = item.url;
+        img.alt = item.caption || "Memory";
+        ball.appendChild(img);
+        ball.addEventListener("click", function() { openLightbox(item); });
+      } else {
+        ball.classList.add("plain");
+        ball.setAttribute("aria-label", "Empty ornament");
+        ball.addEventListener("click", function() { el("tree-message").textContent = "Add more photos to fill our tree 📸"; });
+      }
+      row.appendChild(ball);
+    }
+    box.appendChild(row);
+  });
+}
+
+el("mini-tree").addEventListener("click", function() {
+  decorateTree();
+  el("tree-message").textContent = "Tap an ornament to see a memory. The star holds a secret ⭐";
+  el("tree-screen").classList.remove("hidden");
+});
+el("close-tree").addEventListener("click", function() { el("tree-screen").classList.add("hidden"); });
+el("shuffle-tree").addEventListener("click", decorateTree);
+el("tree-star").addEventListener("click", function() {
+  const now = new Date();
+  const christmas = new Date(now.getFullYear(), 11, 25);
+  const open = now.getMonth() === 11 && now.getDate() >= 25;
+  const days = Math.ceil((christmas - now) / 86400000);
+  if (open) el("tree-message").textContent = christmasLetter;
+  else if (isAdmin) el("tree-message").textContent = "(Preview, she sees this on Dec 25)\n\n" + christmasLetter;
+  else el("tree-message").textContent = "🔒 This star opens on December 25. " + days + (days === 1 ? " day" : " days") + " to go!";
+  el("tree-message").scrollIntoView({ behavior: "smooth", block: "nearest" });
 });
