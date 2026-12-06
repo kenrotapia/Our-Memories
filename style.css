@@ -553,14 +553,19 @@ select option { color: #000; }
 @keyframes grow { from { transform: scale(0.05); opacity: 0; } }
 .tree-close { align-self: flex-end; }
 .big-tree { width: min(430px, 100%); display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
-#tree-star { background: none; border: none; font-size: 3.2rem; cursor: pointer; filter: drop-shadow(0 0 12px #ffd166); margin-bottom: -16px; z-index: 2; }
+#tree-star { background: none; border: none; font-size: 3.2rem; cursor: pointer; text-shadow: 0 0 12px #ffd166; margin-bottom: -16px; z-index: 2; }
 .tree-body { position: relative; width: 100%; aspect-ratio: 5 / 6; }
 .tree-shape { position: absolute; inset: 0; background: linear-gradient(#2d8a54, #14512f); clip-path: polygon(50% 0, 68% 24%, 61% 24%, 81% 51%, 72% 51%, 92% 76%, 84% 76%, 100% 100%, 0 100%, 16% 76%, 8% 76%, 28% 51%, 19% 51%, 39% 24%, 32% 24%); }
 #ornaments { position: absolute; inset: 11% 4% 3%; display: flex; flex-direction: column; justify-content: space-between; }
 .ornament-row { display: flex; justify-content: center; gap: 4%; }
-.ornament { width: 13.5%; aspect-ratio: 1; padding: 0; border-radius: 50%; overflow: hidden; cursor: pointer; border: 3px solid var(--gold); background: #c1121f; animation: twinkle 1.8s ease-in-out infinite; }
+.ornament { width: 13.5%; aspect-ratio: 1; padding: 0; border-radius: 50%; overflow: hidden; cursor: pointer; border: 3px solid var(--gold); background: #c1121f; position: relative; }
+.ornament::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), transparent 60%); opacity: 0; animation: twinkle 2.4s ease-in-out infinite; animation-delay: inherit; will-change: opacity; }
 .ornament img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ornament.plain:nth-child(even) { background: #1d4ed8; }
-@keyframes twinkle { 50% { box-shadow: 0 0 16px 4px rgba(255, 209, 102, 0.85); } }
+@keyframes twinkle { 50% { opacity: 1; } }
 .tree-trunk { width: 14%; height: 36px; background: #5a2c13; margin-bottom: 14px; }
 #tree-message { max-width: 430px; text-align: center; white-space: pre-line; line-height: 1.6; margin-top: 14px; }
+
+/* Stop drawing the page and falling snow behind the tree */
+body.tree-open { overflow: hidden; }
+body.tree-open #main-app, body.tree-open .particle { display: none !important; }

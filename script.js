@@ -1644,7 +1644,10 @@ function decorateTree() {
       ball.style.animationDelay = (used % 5) * 0.35 + "s";
       if (item) {
         const img = document.createElement("img");
-        img.src = item.url;
+        // Ask Cloudinary for a tiny copy instead of the full-size photo
+        img.src = item.url.replace("/image/upload/", "/image/upload/c_fill,w_120,h_120,q_auto,f_auto/");
+        img.decoding = "async";
+        img.onerror = function() { img.onerror = null; img.src = item.url; };
         img.alt = item.caption || "Memory";
         ball.appendChild(img);
         ball.addEventListener("click", function() { openLightbox(item); });
@@ -1663,8 +1666,12 @@ el("mini-tree").addEventListener("click", function() {
   decorateTree();
   el("tree-message").textContent = "Tap an ornament to see a memory. The star holds a secret ⭐";
   el("tree-screen").classList.remove("hidden");
+  document.body.classList.add("tree-open");
 });
-el("close-tree").addEventListener("click", function() { el("tree-screen").classList.add("hidden"); });
+el("close-tree").addEventListener("click", function() {
+  el("tree-screen").classList.add("hidden");
+  document.body.classList.remove("tree-open");
+});
 el("shuffle-tree").addEventListener("click", decorateTree);
 el("tree-star").addEventListener("click", function() {
   const now = new Date();
