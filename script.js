@@ -249,19 +249,52 @@ function niceDate(value) {
 
 // Asks Cloudinary for a smaller copy of a photo. Originals are never changed.
 function thumb(url, width) {
-  return String(url).replace("/image/upload/", "/image/upload/c_limit,w_" + width + ",q_auto,f_auto/");
+  return String(url).replace("/image/upload/", "/image/upload/c_limit,w_" + width + ",q_auto:good,f_auto/");
 }
 // If a small copy cannot load, show the original instead
 document.addEventListener("error", function(e) {
   const img = e.target;
-  if (img.tagName === "IMG" && img.src.indexOf("q_auto,f_auto/") > -1) {
-    img.src = img.src.replace(/c_(limit|fill)[^/]*q_auto,f_auto\//, "");
+  if (img.tagName === "IMG" && img.src.indexOf(",f_auto/") > -1) {
+    img.src = img.src.replace(/c_(limit|fill)[^/]*,f_auto\//, "");
   }
 }, true);
+
+const preloaded = new Set();
+function preload(items) {
+  items.forEach(function(item) {
+    if (item.type === "video" || preloaded.has(item.url)) return;
+    preloaded.add(item.url);
+    new Image().src = thumb(item.url, 600);
+  });
+}
 
 const GRID_STEP = 20;
 let gridLimit = GRID_STEP;
 let gridFilter = "ALL";
+
+// Shrinks a large JPEG or WebP photo before upload: longest side 3072px, very high quality.
+// Videos, GIFs, PNGs and anything that cannot be read are uploaded unchanged.
+const MAX_PHOTO_SIDE = 3072;
+async function shrinkPhoto(file) {
+  if (!/^image\/(jpeg|webp)$/.test(file.type) || file.size < 500 * 1024) return file;
+  try {
+    const picture = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(picture.width, picture.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(picture.width * scale);
+    canvas.height = Math.round(picture.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    picture.close();
+    const blob = await new Promise(function(done) { canvas.toBlob(done, "image/jpeg", 0.92); });
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch (err) {
+    console.warn("Uploading the original:", err);
+    return file;
+  }
+}
 
 function shuffle(list) {
   const a = list.slice();
@@ -402,6 +435,12 @@ function renderAlbum(filterOccasion) {
     document.getElementById("page-indicator").textContent = "Page " + currentBookPage + " of " + totalPages;
   }
 
+  if (isBookMode) {
+    const start = (currentBookPage - 1) * PHOTOS_PER_PAGE;
+    preload(filtered.slice(start + PHOTOS_PER_PAGE, start + 2 * PHOTOS_PER_PAGE));
+    preload(filtered.slice(Math.max(0, start - PHOTOS_PER_PAGE), start));
+  }
+
   grid.innerHTML = "";
   itemsToShow.forEach(function(item) {
     const card = document.createElement("div");
@@ -441,7 +480,7 @@ function openLightbox(item) {
   const container = document.getElementById("lightbox-media");
   container.innerHTML = item.type === "video"
     ? '<video src="' + esc(item.url) + '" controls autoplay></video>'
-    : '<img src="' + esc(thumb(item.url, 1600)) + '" alt="Memory" />';
+    : '<img src="' + esc(thumb(item.url, 1600)) + '" alt="Memory" style="background: center / contain no-repeat url(&quot;' + esc(thumb(item.url, 600)) + '&quot;); min-width: 240px; min-height: 240px; object-fit: contain" />';
   document.getElementById("lightbox-caption").textContent = (item.date || "No date yet") + " — " + (item.caption || "");
   if (item.type === "video") audioEl.pause();
   lb.classList.remove("hidden");
@@ -691,7 +730,8 @@ document.getElementById("upload-media-btn").addEventListener("click", async func
   for (let i = 0; i < files.length; i++) {
     statusEl.textContent = "Uploading " + (i + 1) + " of " + files.length + "... ⏳";
     const formData = new FormData();
-    formData.append("file", files[i]);
+    const file = document.getElementById("media-compress-input").checked ? await shrinkPhoto(files[i]) : files[i];
+    formData.append("file", file);
     formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
     try {
       const res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/auto/upload", { method: "POST", body: formData });

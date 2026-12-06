@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="christmas">
 <head>
-  <meta name="robots" content="noindex, nofollow">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="preconnect" href="https://res.cloudinary.com" />
   <title>Our Memory Album</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" href="icon-192.png" />
   <meta name="theme-color" content="#0b1a12" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=17" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -333,6 +333,7 @@
       <input type="text" id="media-occasion-input" placeholder="Occasion (optional)" />
       <input type="text" id="media-caption-input" placeholder="Caption (optional)" />
       <label class="checkbox-label"><input type="checkbox" id="media-highlight-input" /> ✨ Feature in "Best Moments"</label>
+      <label class="checkbox-label"><input type="checkbox" id="media-compress-input" checked /> 🗜️ Shrink large photos before uploading</label>
       <button id="upload-media-btn" class="primary-btn">Upload</button>
       <p id="upload-status" class="status-text" aria-live="polite"></p>
     </div>
@@ -378,6 +379,6 @@
     </div>
   </div>
 
-  <script type="module" src="script.js"></script>
+  <script type="module" src="script.js?v=17"></script>
 </body>
 </html>

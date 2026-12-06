@@ -615,3 +615,5 @@ body.lite #tree-star::before { opacity: 0.6; }
 
 .tab-content { scroll-margin-top: 120px; }
 @media (max-width: 649px) { .mini-tree { bottom: calc(175px + env(safe-area-inset-bottom)); } }
+
+.memory-card img { background: #e8dcc0; min-height: 120px; }
