@@ -229,7 +229,7 @@ async function loadMemories() {
   renderAlbum(document.getElementById("occasion-filter").value);
   setupSlideshow();
   setupMemoryGame();
-  renderAdminMediaList();
+  if (!document.getElementById("admin-panel").classList.contains("hidden")) renderAdminMediaList();
   showOnThisDay();
   renderStory();
 }
@@ -246,6 +246,22 @@ function niceDate(value) {
   if (!value) return "No date yet";
   return new Date(value + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
+
+// Asks Cloudinary for a smaller copy of a photo. Originals are never changed.
+function thumb(url, width) {
+  return String(url).replace("/image/upload/", "/image/upload/c_limit,w_" + width + ",q_auto,f_auto/");
+}
+// If a small copy cannot load, show the original instead
+document.addEventListener("error", function(e) {
+  const img = e.target;
+  if (img.tagName === "IMG" && img.src.indexOf("q_auto,f_auto/") > -1) {
+    img.src = img.src.replace(/c_(limit|fill)[^/]*q_auto,f_auto\//, "");
+  }
+}, true);
+
+const GRID_STEP = 20;
+let gridLimit = GRID_STEP;
+let gridFilter = "ALL";
 
 function shuffle(list) {
   const a = list.slice();
@@ -306,7 +322,7 @@ function turnPage(direction, render) {
   const before = copy();
   render();
   const after = copy();
-  if (!isBookMode || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!isBookMode || liteMode || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const half = PHOTOS_PER_PAGE / 2;
   const next = direction === "next";
   const page = function(className, cards, side) {
@@ -352,12 +368,32 @@ function renderAlbum(filterOccasion) {
     : allMemories.filter(function(m) { return m.occasion === filterOccasion; });
 
   if (filtered.length === 0) {
+    const old = document.getElementById("load-more-btn");
+    if (old) old.hidden = true;
     grid.innerHTML = '<p class="empty-msg">No memories here yet.</p>';
     document.getElementById("page-indicator").textContent = "Page 0 of 0";
     return;
   }
 
-  let itemsToShow = filtered;
+  if (filterOccasion !== gridFilter) {
+    gridFilter = filterOccasion;
+    gridLimit = GRID_STEP;
+  }
+  let more = document.getElementById("load-more-btn");
+  if (!more) {
+    more = document.createElement("button");
+    more.id = "load-more-btn";
+    more.className = "primary-btn";
+    more.textContent = "Load more photos";
+    more.addEventListener("click", function() {
+      gridLimit += GRID_STEP;
+      renderAlbum(gridFilter);
+    });
+    grid.after(more);
+  }
+  more.hidden = isBookMode || filtered.length <= gridLimit;
+
+  let itemsToShow = isBookMode ? filtered : filtered.slice(0, gridLimit);
   if (isBookMode) {
     const totalPages = Math.ceil(filtered.length / PHOTOS_PER_PAGE);
     if (currentBookPage > totalPages) currentBookPage = totalPages;
@@ -371,8 +407,8 @@ function renderAlbum(filterOccasion) {
     const card = document.createElement("div");
     card.className = "memory-card";
     const mediaTag = item.type === "video"
-      ? '<video src="' + esc(item.url) + '" muted playsinline></video>'
-      : '<img src="' + esc(item.url) + '" alt="Memory" loading="lazy" />';
+      ? '<video src="' + esc(item.url) + '" muted playsinline preload="metadata"></video>'
+      : '<img src="' + esc(thumb(item.url, 600)) + '" alt="Memory" decoding="async"' + (isBookMode ? "" : ' loading="lazy"') + ' />';
 
     card.innerHTML = mediaTag +
       '<div class="memory-info">' +
@@ -405,7 +441,7 @@ function openLightbox(item) {
   const container = document.getElementById("lightbox-media");
   container.innerHTML = item.type === "video"
     ? '<video src="' + esc(item.url) + '" controls autoplay></video>'
-    : '<img src="' + esc(item.url) + '" alt="Memory" />';
+    : '<img src="' + esc(thumb(item.url, 1600)) + '" alt="Memory" />';
   document.getElementById("lightbox-caption").textContent = (item.date || "No date yet") + " — " + (item.caption || "");
   if (item.type === "video") audioEl.pause();
   lb.classList.remove("hidden");
@@ -449,7 +485,7 @@ function renderSlide() {
   const item = highlightMemories[currentSlideIndex];
   stage.innerHTML = item.type === "video"
     ? '<video src="' + esc(item.url) + '" controls muted playsinline></video>'
-    : '<img src="' + esc(item.url) + '" alt="Highlight" />';
+    : '<img src="' + esc(thumb(item.url, 1000)) + '" alt="Highlight" />';
   const video = stage.querySelector("video");
   if (video && !document.getElementById("highlights-tab").classList.contains("hidden")) {
     video.play().catch(function() {});
@@ -503,7 +539,7 @@ function setupMemoryGame() {
     const card = document.createElement("div");
     card.className = "game-card";
     card.dataset.id = photo.id;
-    card.innerHTML = '<div class="card-front">🎁</div><div class="card-back"><img src="' + esc(photo.url) + '" alt="Card" /></div>';
+    card.innerHTML = '<div class="card-front">🎁</div><div class="card-back"><img src="' + esc(thumb(photo.url, 200)) + '" alt="Card" loading="lazy" /></div>';
     card.addEventListener("click", function() { handleCardFlip(card, chosen.length); });
     board.appendChild(card);
   });
@@ -597,7 +633,9 @@ audioEl.addEventListener("pause", function() { playPauseBtn.textContent = "▶�
 // 7. ADMIN PANEL & PARTICLES
 // ==========================================
 document.getElementById("admin-toggle-btn").addEventListener("click", function() {
-  if (isAdmin) document.getElementById("admin-panel").classList.remove("hidden");
+  if (!isAdmin) return;
+  document.getElementById("admin-panel").classList.remove("hidden");
+  renderAdminMediaList();
 });
 document.getElementById("close-admin-btn").addEventListener("click", function() {
   document.getElementById("admin-panel").classList.add("hidden");
@@ -796,7 +834,8 @@ function startParticles() {
   };
   const icons = symbols[theme] || symbols.christmas;
 
-  for (let i = 0; i < 22; i++) {
+  const count = liteMode ? 0 : (window.matchMedia("(max-width: 649px)").matches ? 9 : 16);
+  for (let i = 0; i < count; i++) {
     const p = document.createElement("div");
     p.className = "particle";
     p.textContent = icons[i % icons.length];
@@ -1251,7 +1290,8 @@ function showOnThisDay() {
     const b = document.createElement("button");
     b.type = "button";
     const media = document.createElement(item.type === "video" ? "video" : "img");
-    media.src = item.url;
+    media.src = item.type === "video" ? item.url : thumb(item.url, 200);
+    media.loading = "lazy";
     const label = document.createElement("small");
     label.textContent = niceDate(item.date);
     b.append(media, label);
@@ -1505,7 +1545,7 @@ function renderStory() {
     const b = document.createElement("button");
     b.type = "button";
     const media = document.createElement(entry.item.type === "video" ? "video" : "img");
-    media.src = entry.item.url;
+    media.src = entry.item.type === "video" ? entry.item.url : thumb(entry.item.url, 200);
     media.loading = "lazy";
     const small = document.createElement("small");
     small.textContent = entry.item.occasion || niceDate(entry.date);
@@ -1521,6 +1561,18 @@ let recapIndex = 0;
 let recapTimer = null;
 let recapPaused = false;
 
+// Keeps the recap short: Best Moments first, then an even spread, in date order
+function pickForRecap(list, max) {
+  if (list.length <= max) return list;
+  const spread = function(items, count) {
+    if (items.length <= count) return items;
+    return Array.from({ length: count }, function(_, i) { return items[Math.floor(i * items.length / count)]; });
+  };
+  const best = spread(list.filter(function(m) { return m.isHighlight; }), max);
+  const others = spread(list.filter(function(m) { return !m.isHighlight; }), max - best.length);
+  return list.filter(function(m) { return best.includes(m) || others.includes(m); });
+}
+
 function buildSlides(year) {
   const list = datedMemories().filter(function(m) { return m.date.startsWith(String(year)); });
   const counts = {};
@@ -1528,7 +1580,7 @@ function buildSlides(year) {
   const top = Object.keys(counts).sort(function(a, b) { return counts[b] - counts[a]; })[0];
   const videos = list.filter(function(m) { return m.type === "video"; }).length;
   const slides = [{ text: "Our " + year + " 💞", time: 3500 }];
-  list.forEach(function(m) {
+  pickForRecap(list, 40).forEach(function(m) {
     slides.push({ item: m, time: m.type === "video" ? 8000 : (m.isHighlight ? 5000 : 3000) });
   });
   slides.push({ text: list.length + " memories\n" + (list.length - videos) + " photos • " + videos + " videos" + (top ? "\nTop moment: " + top : ""), time: 4500 });
@@ -1546,7 +1598,7 @@ function showSlide() {
   frame.style.setProperty("--tilt", (recapIndex % 2 ? 4 : -4) + "deg");
   if (slide.item) {
     const media = document.createElement(slide.item.type === "video" ? "video" : "img");
-    media.src = slide.item.url;
+    media.src = slide.item.type === "video" ? slide.item.url : thumb(slide.item.url, 1000);
     if (slide.item.type === "video") {
       media.muted = true;
       media.playsInline = true;
@@ -1713,4 +1765,38 @@ el("tree-star").addEventListener("click", function() {
   else if (isAdmin) el("tree-message").textContent = "(Preview, she sees this on Dec 25)\n\n" + christmasLetter;
   else el("tree-message").textContent = "🔒 This star opens on December 25. " + days + (days === 1 ? " day" : " days") + " to go!";
   el("tree-message").scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+
+// ==========================================
+// 20. KEITH'S CORNER & LITE MODE
+// ==========================================
+function openCorner(open) {
+  el("corner-sheet").classList.toggle("hidden", !open);
+  el("corner-btn").setAttribute("aria-expanded", String(open));
+  el("corner-btn").textContent = open ? "✖️ Close" : "💛 Keith's Corner";
+}
+el("corner-btn").addEventListener("click", function() {
+  openCorner(el("corner-sheet").classList.contains("hidden"));
+});
+el("corner-close").addEventListener("click", function() { openCorner(false); });
+el("corner-sheet").addEventListener("click", function(e) { if (e.target === this) openCorner(false); });
+document.querySelectorAll(".tab-btn").forEach(function(btn) {
+  btn.addEventListener("click", function() {
+    el("corner-btn").classList.toggle("active", !!btn.closest("#corner-sheet"));
+    openCorner(false);
+    window.scrollTo(0, 0);
+    if (btn.closest("#corner-sheet")) el(btn.dataset.tab).scrollIntoView({ block: "start" });
+  });
+});
+
+// Lite mode is deliberately not saved: closing or refreshing the site turns it off.
+// You stay logged in.
+var liteMode = false;
+el("lite-btn").addEventListener("click", function() {
+  liteMode = !liteMode;
+  document.body.classList.toggle("lite", liteMode);
+  this.textContent = liteMode ? "⚡ Lite: On" : "⚡ Lite: Off";
+  this.setAttribute("aria-pressed", String(liteMode));
+  document.querySelectorAll(".sheet, .held").forEach(function(x) { x.remove(); });
+  startParticles();
 });

@@ -35,18 +35,28 @@
       <div class="header-top">
         <h1 id="site-title" class="script-font">Merry Christmas, My Love</h1>
         <button id="admin-toggle-btn" class="icon-btn" title="Admin Settings" hidden>⚙️</button>
+        <button id="lite-btn" class="secondary-btn" aria-pressed="false">⚡ Lite: Off</button>
         <button id="logout-btn" class="secondary-btn">Log out</button>
       </div>
       <nav class="nav-tabs">
-        <button class="tab-btn" data-tab="story-tab">🗺️ Our Story</button>
         <button class="tab-btn active" data-tab="gallery-tab">📸 Our Album</button>
+        <button class="tab-btn" data-tab="story-tab">🗺️ Our Story</button>
+        <button class="tab-btn" data-tab="us-tab">💑 Us</button>
+        <button id="corner-btn" class="corner-btn" aria-expanded="false">💛 Keith's Corner</button>
+      </nav>
+    </header>
+
+    <div id="corner-sheet" class="hidden" role="dialog" aria-label="Keith's Corner">
+      <div class="corner-panel">
+        <button id="corner-close" class="icon-btn corner-close" aria-label="Close">✖️</button>
+        <h2 class="script-font">Keith's Corner</h2>
+        <p>Kenro + Faith = Keith 💞</p>
         <button class="tab-btn" data-tab="highlights-tab">✨ Best Moments</button>
         <button class="tab-btn" data-tab="game-tab">🧩 Memory Game</button>
         <button class="tab-btn" data-tab="fun-tab">💌 Surprises</button>
         <button class="tab-btn" data-tab="notes-tab">📝 Love Notes</button>
-        <button class="tab-btn" data-tab="us-tab">💑 Us</button>
-      </nav>
-    </header>
+      </div>
+    </div>
 
     <!-- Love Letter Box -->
     <div id="sticker-strip" class="container sticker-strip"></div>

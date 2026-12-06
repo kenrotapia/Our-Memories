@@ -580,3 +580,38 @@ body.tree-open #main-app, body.tree-open .particle { display: none !important; }
 #tree-lights { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
 #tree-lights span { position: absolute; border-radius: 50%; opacity: 0; background: radial-gradient(circle, rgba(var(--color), 1) 0%, rgba(var(--color), 0.35) 30%, transparent 70%); animation: lightFade ease-in-out infinite; }
 @keyframes lightFade { 0%, 100% { opacity: 0; } 50% { opacity: 0.9; } }
+
+/* Keith's Corner */
+.corner-btn { padding: 9px 16px; border-radius: 20px; border: 1px solid var(--gold); background: rgba(0,0,0,0.3); color: var(--gold); font-family: inherit; font-weight: 600; cursor: pointer; }
+.corner-btn.active { background: var(--accent); color: #fff; }
+#corner-sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,0.6); }
+#corner-sheet.hidden { display: none; }
+.corner-panel { position: relative; width: min(460px, 100%); max-height: 100%; overflow-y: auto; background: #fdf6e3; color: #2b2118; border-radius: 24px 24px 0 0; padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; text-align: center; animation: rise 0.3s ease; }
+.corner-panel h2 { color: #8f1d24; font-size: 2.2rem; }
+.corner-panel .tab-btn { width: 100%; padding: 14px; font-size: 1rem; background: #fff; color: #2b2118; border: 2px solid #e8dcc0; }
+.corner-panel .tab-btn.active { background: var(--accent); color: #fff; }
+.corner-close { position: absolute; top: 10px; right: 12px; font-size: 1.1rem; }
+#load-more-btn { display: block; margin: 16px auto; width: auto; }
+#load-more-btn[hidden] { display: none; }
+#lite-btn[aria-pressed="true"] { background: var(--gold); color: #14301f; }
+
+@media (max-width: 649px) {
+  .nav-tabs { overflow: visible; }
+  .nav-tabs .tab-btn, .nav-tabs .corner-btn { flex: 1 1 0; min-width: 0; min-height: 54px; border-radius: 12px; font-size: 0.68rem; padding: 6px 2px; }
+  #corner-sheet { bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .header-top { flex-wrap: wrap; }
+  .header-top h1 { flex: 1 1 100%; }
+  .header-top .secondary-btn { padding: 6px 10px; font-size: 0.75rem; width: auto; margin: 0; }
+  .header-top .icon-btn { margin-right: auto; }
+  /* Blur is expensive on phones */
+  * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .glass-card { background-color: rgba(10, 30, 20, 0.82); }
+}
+
+/* Lite mode */
+body.lite *, body.lite *::before, body.lite *::after { animation: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; text-shadow: none !important; box-shadow: none !important; }
+body.lite .particle, body.lite #tree-lights { display: none !important; }
+body.lite #tree-star::before { opacity: 0.6; }
+
+.tab-content { scroll-margin-top: 120px; }
+@media (max-width: 649px) { .mini-tree { bottom: calc(175px + env(safe-area-inset-bottom)); } }
