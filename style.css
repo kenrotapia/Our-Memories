@@ -559,13 +559,17 @@ select option { color: #000; }
 #ornaments { position: absolute; inset: 11% 4% 3%; display: flex; flex-direction: column; justify-content: space-between; }
 .ornament-row { display: flex; justify-content: center; gap: 4%; }
 .ornament { width: 13.5%; aspect-ratio: 1; padding: 0; border-radius: 50%; overflow: hidden; cursor: pointer; border: 3px solid var(--gold); background: #c1121f; position: relative; }
-.ornament::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), transparent 60%); opacity: 0; animation: twinkle 2.4s ease-in-out infinite; animation-delay: inherit; will-change: opacity; }
+.ornament { box-shadow: 0 0 8px 2px rgba(255, 209, 102, 0.7); } /* steady glow, no animation */
 .ornament img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ornament.plain:nth-child(even) { background: #1d4ed8; }
-@keyframes twinkle { 50% { opacity: 1; } }
 .tree-trunk { width: 14%; height: 36px; background: #5a2c13; margin-bottom: 14px; }
 #tree-message { max-width: 430px; text-align: center; white-space: pre-line; line-height: 1.6; margin-top: 14px; }
 
 /* Stop drawing the page and falling snow behind the tree */
 body.tree-open { overflow: hidden; }
 body.tree-open #main-app, body.tree-open .particle { display: none !important; }
+
+/* Only the star blinks: its glow fades in and out */
+#tree-star { position: relative; text-shadow: none; }
+#tree-star::before { content: ""; position: absolute; inset: -18px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 220, 120, 0.95) 0%, rgba(255, 209, 102, 0.4) 35%, transparent 70%); z-index: -1; pointer-events: none; animation: starFade 2.4s ease-in-out infinite; will-change: opacity; }
+@keyframes starFade { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
