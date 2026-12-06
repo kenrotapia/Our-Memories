@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc, updateDoc, query, where
+  getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc, updateDoc, query, where, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut
@@ -94,6 +94,7 @@ async function initApp() {
     loadCoupons();
     showCover();
     showMiniTree();
+    handlePendingPlay();
   } catch (err) {
     console.error("Error loading content:", err);
     document.getElementById("album-grid").innerHTML = '<p class="empty-msg">Could not load our memories. Please check your internet and refresh.</p>';
@@ -549,7 +550,6 @@ let flippedCards = [];
 let matchedPairs = 0;
 let moves = 0;
 let flipTimeout = null;
-const MAX_GAME_CARDS = 30;
 let currentPairs = 0;
 
 function setupMemoryGame() {
@@ -563,12 +563,13 @@ function setupMemoryGame() {
   document.getElementById("move-count").textContent = "0";
 
   const photos = allMemories.filter(function(m) { return m.type !== "video"; });
+  renderLevels(photos.length);
   if (photos.length < 2) {
     board.innerHTML = '<p class="empty-msg">Upload at least 2 photos to unlock the Memory Matching Game!</p>';
     return;
   }
 
-  const chosen = shuffle(photos).slice(0, MAX_GAME_CARDS / 2); // different photos each game
+  const chosen = shuffle(photos).slice(0, levelPairs); // different photos each game
   currentPairs = chosen.length;
   showBestScore();
   const deck = shuffle(chosen.concat(chosen));
@@ -1232,6 +1233,7 @@ const editorFields = Object.keys(MOOD_NAMES).map(function(mood) {
   { key: "dates", label: "Date wheel ideas (one per line, 2 to 10)", get: function() { return dateIdeas.join("\n"); } },
   { key: "reasons", label: "Reasons I love you (one per line)", get: function() { return reasons.join("\n"); } },
   { key: "xmas", label: "Christmas letter (opens Dec 25 on the tree star)", get: function() { return christmasLetter; } },
+  { key: "wyr", label: "Would you rather (one per line, like: Option A | Option B)", get: function() { return wyrQuestions.map(function(p) { return p.join(" | "); }).join("\n"); } },
   { key: "ending", label: "Year-End Recap ending message", get: function() { return recapEnding; } }
 ]);
 
@@ -1264,6 +1266,9 @@ function applyContent(data) {
   const own = splitLines(data.reasons || "");
   if (own.length) reasons = own;
   if (data.xmas && data.xmas.trim()) christmasLetter = data.xmas.trim();
+  const asked = splitLines(data.wyr || "").map(function(l) { return l.split("|").map(function(s) { return s.trim(); }); })
+    .filter(function(p) { return p.length >= 2 && p[0] && p[1]; });
+  if (asked.length) wyrQuestions = asked;
   if (data.ending && data.ending.trim()) recapEnding = data.ending.trim();
   showReason();
 }
@@ -1840,3 +1845,424 @@ el("lite-btn").addEventListener("click", function() {
   document.querySelectorAll(".sheet, .held").forEach(function(x) { x.remove(); });
   startParticles();
 });
+
+// ==========================================
+// 21. GAMES PAGE
+// ==========================================
+const GAME_PANELS = ["games-hub", "g-memory", "g-quiz", "g-which", "g-wyr"];
+function mk(tag, className, text) {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function showGame(id) {
+  GAME_PANELS.forEach(function(p) { el(p).classList.toggle("hidden", p !== id); });
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll("[data-game]").forEach(function(b) {
+  b.addEventListener("click", function() {
+    const id = b.dataset.game;
+    showGame(id);
+    if (id === "g-memory") setupMemoryGame();
+    if (id === "g-quiz") quizHome();
+    if (id === "g-which") startWhich();
+    if (id === "g-wyr") startWyr();
+  });
+});
+document.querySelectorAll("[data-back]").forEach(function(b) {
+  b.addEventListener("click", function() { stopRoom(); showGame("games-hub"); });
+});
+document.querySelector('[data-tab="games-tab"]').addEventListener("click", function() {
+  if (!quizUnsub) showGame("games-hub");
+});
+
+// ---------- Memory game levels ----------
+var levelPairs = 10;
+function renderLevels(photoCount) {
+  const box = el("level-btns");
+  box.innerHTML = "";
+  [["Easy", 6], ["Medium", 10], ["Hard", 15]].forEach(function(l) {
+    const b = mk("button", "secondary-btn level-btn" + (levelPairs === l[1] ? " active" : ""), l[0] + " • " + l[1] * 2 + " cards");
+    if (photoCount < l[1]) {
+      b.disabled = true;
+      b.textContent = l[0] + " (needs " + (l[1] - photoCount) + " more photos)";
+    }
+    b.addEventListener("click", function() { levelPairs = l[1]; setupMemoryGame(); });
+    box.appendChild(b);
+  });
+}
+
+// ---------- Which memory? ----------
+function startWhich() {
+  const body = el("which-body");
+  body.innerHTML = "";
+  const photos = allMemories.filter(function(m) { return m.type !== "video"; });
+  const cands = photos.filter(function(m) { return m.caption || m.occasion; });
+  if (photos.length < 4 || !cands.length) {
+    emptyText(body, "Add at least 4 photos, and give some a caption with ✏️ Edit, to play this one 📸");
+    return;
+  }
+  const rounds = shuffle(cands).slice(0, 5);
+  let i = 0, score = 0;
+  function show() {
+    body.innerHTML = "";
+    if (i >= rounds.length) {
+      body.appendChild(mk("p", "quiz-big", "You got " + score + " of " + rounds.length + " 🎉"));
+      const again = mk("button", "primary-btn", "Play again");
+      again.addEventListener("click", startWhich);
+      body.appendChild(again);
+      return;
+    }
+    const item = rounds[i];
+    body.appendChild(mk("h3", "", "Round " + (i + 1) + " of " + rounds.length));
+    body.appendChild(mk("p", "quiz-question", "“" + (item.caption || item.occasion) + "”"));
+    const grid = mk("div", "which-grid");
+    const info = mk("p", "status-text", "");
+    const next = mk("button", "primary-btn", "Next ❯");
+    next.hidden = true;
+    const options = shuffle([item].concat(shuffle(photos.filter(function(m) { return m.id !== item.id; })).slice(0, 3)));
+    options.forEach(function(o) {
+      const b = mk("button", "which-opt");
+      const img = document.createElement("img");
+      img.src = thumb(o.url, 400);
+      img.alt = "Option";
+      b.appendChild(img);
+      b.addEventListener("click", function() {
+        if (grid.dataset.done) return;
+        grid.dataset.done = "1";
+        const ok = o.id === item.id;
+        if (ok) score++;
+        b.classList.add(ok ? "right" : "wrong");
+        grid.querySelectorAll(".which-opt").forEach(function(x, j) { if (options[j].id === item.id) x.classList.add("right"); });
+        info.textContent = (ok ? "Yes! 🎉 " : "Not this one 😅 ") + niceDate(item.date);
+        next.hidden = false;
+      });
+      grid.appendChild(b);
+    });
+    next.addEventListener("click", function() { i++; show(); });
+    body.append(grid, info, next);
+  }
+  show();
+}
+
+// ---------- Would you rather ----------
+var wyrQuestions = [
+  ["Cozy movie night at home", "Fancy dinner out"],
+  ["Beach holiday", "Mountain getaway"],
+  ["Never eat sweets again", "Never eat salty food again"],
+  ["Go back to our first date", "See our future in 10 years"],
+  ["Be able to read minds", "Be able to fly"],
+  ["Breakfast in bed", "Dinner by candlelight"],
+  ["Surprise gifts", "Gifts you asked for"],
+  ["Always be 10 minutes early", "Always be 10 minutes late"],
+  ["Live in a treehouse", "Live on a boat"],
+  ["Text all day", "One long call every night"],
+  ["A sunrise date", "A sunset date"],
+  ["Pizza forever", "Pasta forever"]
+];
+function wyrId(text) {
+  let n = 5381;
+  for (const ch of text) n = ((n * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return "q" + n.toString(36);
+}
+function startWyr() {
+  const body = el("wyr-body");
+  body.innerHTML = "";
+  const list = shuffle(wyrQuestions).slice(0, 10);
+  let i = 0, both = 0, same = 0;
+  function show() {
+    body.innerHTML = "";
+    if (i >= list.length) {
+      body.appendChild(mk("p", "quiz-big", both
+        ? "You matched on " + same + " of " + both + " that you both answered 💞"
+        : "Ask your love to play too, then come back to see who matched! 💌"));
+      const again = mk("button", "primary-btn", "Play again");
+      again.addEventListener("click", startWyr);
+      body.appendChild(again);
+      return;
+    }
+    const pair = list[i];
+    const qid = wyrId(pair[0] + "|" + pair[1]);
+    body.appendChild(mk("h3", "", "Would you rather... (" + (i + 1) + "/" + list.length + ")"));
+    const box = mk("div", "quiz-options");
+    const result = mk("p", "quiz-question", "");
+    const next = mk("button", "primary-btn", "Next ❯");
+    next.hidden = true;
+    ["A", "B"].forEach(function(choice, j) {
+      const btn = mk("button", "secondary-btn quiz-opt", pair[j]);
+      btn.addEventListener("click", async function() {
+        box.querySelectorAll("button").forEach(function(x) { x.disabled = true; });
+        btn.classList.add("picked");
+        try {
+          await setDoc(doc(db, "wyr", qid + "_" + me()), { qid: qid, author: me(), choice: choice });
+          const all = await readAll(query(collection(db, "wyr"), where("qid", "==", qid)));
+          const other = all.find(function(x) { return x.author !== me(); });
+          if (other) {
+            both++;
+            if (other.choice === choice) { same++; result.textContent = "💞 Your love picked the same!"; }
+            else result.textContent = "😄 Your love picked: " + pair[other.choice === "A" ? 0 : 1];
+          } else {
+            result.textContent = "⏳ Your love hasn't answered this one yet.";
+          }
+        } catch (err) {
+          console.error(err);
+          result.textContent = "Could not save your answer.";
+        }
+        next.hidden = false;
+      });
+      box.appendChild(btn);
+    });
+    next.addEventListener("click", function() { i++; show(); });
+    body.append(box, result, next);
+  }
+  show();
+}
+
+// ---------- How well do we know us? (live, two players) ----------
+var quizUnsub = null, quizCode = "", quizRoom = null, quizTimer = null, quizKey = "", quizAdvancing = -1, roundStart = 0;
+const QUIZ_SECONDS = 20;
+var pendingPlay = (new URLSearchParams(location.search).get("play") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+if (new URLSearchParams(location.search).has("play")) history.replaceState(null, "", location.pathname);
+
+function stopRoom() {
+  if (quizUnsub) quizUnsub();
+  quizUnsub = null; quizCode = ""; quizRoom = null; quizKey = ""; quizAdvancing = -1;
+  clearInterval(quizTimer);
+}
+function myKey() { return quizRoom.host === me() ? "h" : "g"; }
+function newCode() {
+  const c = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  return Array.from({ length: 6 }, function() { return c[Math.floor(Math.random() * c.length)]; }).join("");
+}
+function inviteLink(code) { return location.origin + location.pathname + "?play=" + code; }
+function pct(n) { return Math.round(n / 3 * 100); }
+function quizScores(r) {
+  let h = 0, g = 0;
+  for (let i = 0; i < 3; i++) {
+    if (r.gQs && r["ha" + i] === r.gQs[i].c) h++;
+    if (r.hQs && r["ga" + i] === r.hQs[i].c) g++;
+  }
+  return { h: h, g: g };
+}
+
+async function quizHome() {
+  stopRoom();
+  const body = el("quiz-body");
+  body.innerHTML = "";
+  body.appendChild(mk("p", "", "You each write 3 questions about yourself. Then you both answer the other's questions at the same time!"));
+  body.appendChild(makeButton("💌 Start and invite my love", "primary-btn", startQuiz));
+  const list = mk("div", "");
+  body.appendChild(list);
+  try {
+    const rooms = (await readAll(query(collection(db, "rooms"), where("players", "array-contains", me()))))
+      .sort(function(a, b) { return b.createdAt - a.createdAt; }).slice(0, 6);
+    if (quizUnsub) return;
+    if (rooms.length) list.appendChild(mk("h3", "", "Our games"));
+    rooms.forEach(function(r) {
+      const when = new Date(r.createdAt).toLocaleDateString();
+      if (r.state === "done") {
+        const sc = quizScores(r);
+        const youKnow = r.host === me() ? sc.h : sc.g;
+        const theyKnow = r.host === me() ? sc.g : sc.h;
+        list.appendChild(makeRow(when + ": you know your love " + pct(youKnow) + "% • they know you " + pct(theyKnow) + "%", []));
+      } else if (Date.now() - r.createdAt < 86400000) {
+        list.appendChild(makeRow(when + ": game in progress", [makeButton("▶ Continue", "secondary-btn", function() { return joinQuiz(r.id); })]));
+      }
+    });
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function startQuiz() {
+  const code = newCode();
+  await setDoc(doc(db, "rooms", code), { host: me(), guest: "", players: [me()], state: "writing", cur: 0, createdAt: Date.now() });
+  watchRoom(code);
+}
+
+async function joinQuiz(code) {
+  const ref = doc(db, "rooms", code);
+  const snap = await getDoc(ref);
+  const body = el("quiz-body");
+  if (!snap.exists()) { body.textContent = "That game was not found 😢"; return; }
+  const r = snap.data();
+  if (r.host !== me()) {
+    if (r.guest && r.guest !== me()) { body.textContent = "This game already has two players."; return; }
+    if (!r.guest) await updateDoc(ref, { guest: me(), players: [r.host, me()] });
+  }
+  watchRoom(code);
+}
+
+function watchRoom(code) {
+  stopRoom();
+  quizCode = code;
+  quizUnsub = onSnapshot(doc(db, "rooms", code), function(snap) {
+    if (!snap.exists()) return;
+    quizRoom = snap.data();
+    onRoom();
+  }, function(err) { console.error(err); el("quiz-body").textContent = "Could not connect to the game."; });
+}
+
+function onRoom() {
+  const r = quizRoom, k = myKey(), ref = doc(db, "rooms", quizCode);
+  if (r.state === "writing") {
+    if (k === "h" && r.hQs && r.gQs) { updateDoc(ref, { state: "playing", cur: 0 }).catch(console.error); return; }
+    const mine = !!r[k + "Qs"];
+    const key = "w:" + mine + ":" + !!r.guest;
+    if (key !== quizKey) { quizKey = key; renderWriting(mine); }
+  } else if (r.state === "playing") {
+    const key = "p:" + r.cur;
+    if (key !== quizKey) { quizKey = key; renderRound(); }
+    updateRoundStatus();
+    if (k === "h" && r["ha" + r.cur] !== undefined && r["ga" + r.cur] !== undefined) advance(r.cur, 700);
+  } else if (quizKey !== "done") {
+    quizKey = "done";
+    clearInterval(quizTimer);
+    renderDone();
+  }
+}
+
+function leaveButton() {
+  const b = mk("button", "secondary-btn", "❮ Leave game");
+  b.addEventListener("click", quizHome);
+  return b;
+}
+
+function renderWriting(done) {
+  const r = quizRoom, body = el("quiz-body");
+  body.innerHTML = "";
+  if (!r.guest && r.host === me()) {
+    body.appendChild(mk("p", "", "1) Send this link to your love:"));
+    const link = mk("input", "");
+    link.id = "quiz-link"; link.readOnly = true; link.value = inviteLink(quizCode);
+    body.appendChild(link);
+    body.appendChild(makeButton("📤 Share link", "primary-btn", async function() {
+      if (navigator.share) { try { await navigator.share({ title: "Play with me 💞", text: "How well do we know us? Join my game:", url: link.value }); } catch (e) {} }
+      else { await navigator.clipboard.writeText(link.value); alert("Link copied! Paste it in a message."); }
+    }));
+    body.appendChild(mk("p", "status-text", "2) You can already write your questions while you wait."));
+  } else {
+    body.appendChild(mk("p", "status-text", "💖 Your love is in the game!"));
+  }
+  if (done) {
+    body.appendChild(mk("p", "", "✅ Your questions are saved. Waiting for your love to finish theirs..."));
+    body.appendChild(leaveButton());
+    return;
+  }
+  body.appendChild(mk("p", "", "Write 3 questions about YOU. Your love will answer them."));
+  for (let i = 0; i < 3; i++) {
+    const set = mk("div", "quiz-set");
+    set.appendChild(mk("b", "", "Question " + (i + 1)));
+    [["q", "e.g. What is my favourite food?"], ["c", "✅ The right answer"], ["w0", "❌ Wrong option 1"], ["w1", "❌ Wrong option 2"], ["w2", "❌ Wrong option 3"]].forEach(function(f) {
+      const inp = mk("input", "");
+      inp.type = "text"; inp.maxLength = 100; inp.placeholder = f[1];
+      inp.dataset.qi = String(i); inp.dataset.f = f[0];
+      set.appendChild(inp);
+    });
+    body.appendChild(set);
+  }
+  const status = mk("p", "status-text", "");
+  body.appendChild(makeButton("Save my 3 questions", "primary-btn", async function() {
+    const qs = [];
+    for (let i = 0; i < 3; i++) {
+      const get = function(f) { return body.querySelector('[data-qi="' + i + '"][data-f="' + f + '"]').value.trim(); };
+      const wrong = [get("w0"), get("w1"), get("w2")];
+      if (!get("q") || !get("c") || wrong.some(function(x) { return !x; })) { status.textContent = "Please fill every box 💛"; return; }
+      const opts = shuffle([{ t: get("c"), ok: true }].concat(wrong.map(function(t) { return { t: t, ok: false }; })));
+      qs.push({ q: get("q"), o: opts.map(function(x) { return x.t; }), c: opts.findIndex(function(x) { return x.ok; }) });
+    }
+    const field = {};
+    field[myKey() + "Qs"] = qs;
+    await updateDoc(doc(db, "rooms", quizCode), field);
+  }));
+  body.appendChild(status);
+  body.appendChild(leaveButton());
+}
+
+function renderRound() {
+  const r = quizRoom, body = el("quiz-body");
+  const q = (myKey() === "h" ? r.gQs : r.hQs)[r.cur];
+  body.innerHTML = "";
+  body.appendChild(mk("h3", "", "Question " + (r.cur + 1) + " of 3 (about your love)"));
+  const t = mk("p", "quiz-timer", "");
+  t.id = "quiz-timer";
+  body.appendChild(t);
+  body.appendChild(mk("p", "quiz-question", q.q));
+  const opts = mk("div", "quiz-options");
+  q.o.forEach(function(text, i) {
+    const b = mk("button", "secondary-btn quiz-opt", text);
+    b.addEventListener("click", function() { pick(i); });
+    opts.appendChild(b);
+  });
+  body.appendChild(opts);
+  const st = mk("p", "status-text", "");
+  st.id = "quiz-status";
+  body.appendChild(st);
+  roundStart = Date.now();
+  clearInterval(quizTimer);
+  quizTimer = setInterval(tick, 250);
+  tick();
+}
+
+function tick() {
+  if (!quizRoom || quizRoom.state !== "playing") return;
+  const left = Math.max(0, QUIZ_SECONDS - Math.floor((Date.now() - roundStart) / 1000));
+  const t = el("quiz-timer");
+  if (t) t.textContent = "⏱️ " + left + "s";
+  if (left === 0) {
+    document.querySelectorAll(".quiz-opt").forEach(function(b) { b.disabled = true; });
+    if (myKey() === "h") advance(quizRoom.cur, 0);
+  }
+}
+
+async function pick(i) {
+  document.querySelectorAll(".quiz-opt").forEach(function(b, j) { b.disabled = true; if (j === i) b.classList.add("picked"); });
+  const field = {};
+  field[myKey() + "a" + quizRoom.cur] = i;
+  try { await updateDoc(doc(db, "rooms", quizCode), field); } catch (err) { console.error(err); }
+  updateRoundStatus();
+}
+
+function updateRoundStatus() {
+  const st = el("quiz-status");
+  if (!st || !quizRoom) return;
+  const k = myKey(), other = k === "h" ? "g" : "h", c = quizRoom.cur;
+  const mine = quizRoom[k + "a" + c] !== undefined, theirs = quizRoom[other + "a" + c] !== undefined;
+  st.textContent = mine ? (theirs ? "Both answered! ✨" : "Waiting for your love... 💭") : (theirs ? "Your love already answered! ⚡" : "");
+}
+
+function advance(cur, delay) {
+  if (quizAdvancing === cur) return;
+  quizAdvancing = cur;
+  setTimeout(function() {
+    if (!quizRoom || quizRoom.cur !== cur || quizRoom.state !== "playing") return;
+    updateDoc(doc(db, "rooms", quizCode), cur >= 2 ? { state: "done" } : { cur: cur + 1 }).catch(console.error);
+  }, delay);
+}
+
+function renderDone() {
+  const r = quizRoom, k = myKey(), body = el("quiz-body");
+  const sc = quizScores(r);
+  body.innerHTML = "";
+  body.appendChild(mk("h3", "", "Results 💞"));
+  body.appendChild(mk("p", "quiz-big", "You know your love: " + pct(k === "h" ? sc.h : sc.g) + "%"));
+  body.appendChild(mk("p", "quiz-big", "Your love knows you: " + pct(k === "h" ? sc.g : sc.h) + "%"));
+  const qs = k === "h" ? r.gQs : r.hQs;
+  qs.forEach(function(q, i) {
+    const ans = r[k + "a" + i];
+    const ok = ans === q.c;
+    body.appendChild(makeRow((ok ? "✅ " : "❌ ") + q.q + " → " + q.o[q.c] + (ok ? "" : " (you: " + (ans === undefined ? "no answer" : q.o[ans]) + ")"), [], ok ? "" : "wrong"));
+  });
+  body.appendChild(makeButton("Play again", "primary-btn", quizHome));
+}
+
+function handlePendingPlay() {
+  if (!pendingPlay) return;
+  const code = pendingPlay;
+  pendingPlay = "";
+  el("book-cover").classList.add("hidden");
+  document.querySelector('[data-tab="games-tab"]').click();
+  showGame("g-quiz");
+  joinQuiz(code).catch(function(err) { console.error(err); el("quiz-body").textContent = "Could not open that game."; });
+}

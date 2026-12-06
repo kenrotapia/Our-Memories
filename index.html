@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" href="icon-192.png" />
   <meta name="theme-color" content="#0b1a12" />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=18" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -53,7 +53,7 @@
         <h2 class="script-font">Keith's Corner</h2>
         <p>Kenro + Faith = Keith 💞</p>
         <button class="tab-btn" data-tab="highlights-tab">✨ Best Moments</button>
-        <button class="tab-btn" data-tab="game-tab">🧩 Memory Game</button>
+        <button class="tab-btn" data-tab="games-tab">🎮 Games</button>
         <button class="tab-btn" data-tab="fun-tab">💌 Surprises</button>
         <button class="tab-btn" data-tab="notes-tab">📝 Love Notes</button>
       </div>
@@ -124,18 +124,56 @@
     </section>
 
     <!-- TAB 3: Photo Memory Matching Game -->
-    <section id="game-tab" class="container tab-content hidden">
-      <div class="glass-card game-wrapper">
-        <h2 class="script-font">Match Our Memories 🧩</h2>
-        <p>Flip the cards to match pairs of our photos!</p>
-        <p id="best-score" class="status-text"></p>
-        <div class="game-stats">
-          <span>Moves: <strong id="move-count">0</strong></span>
-          <button id="restart-game-btn" class="secondary-btn">Shuffle & Restart</button>
+    <section id="games-tab" class="container tab-content hidden">
+      <div id="games-hub" class="glass-card fun-card">
+        <h2 class="script-font">Games 🎮</h2>
+        <div class="game-menu">
+          <button class="primary-btn" data-game="g-memory">🧩 Memory Game</button>
+          <button class="primary-btn" data-game="g-quiz">💞 How well do we know us?</button>
+          <button class="primary-btn" data-game="g-which">🧐 Which memory?</button>
+          <button class="primary-btn" data-game="g-wyr">🤔 Would you rather?</button>
         </div>
-        <div id="memory-board" class="memory-board"></div>
-        <div id="game-win-msg" class="win-banner hidden">
-          🎉 You matched all our memories! I love you so much! ❤️
+      </div>
+
+      <div id="g-memory" class="hidden">
+        <button class="secondary-btn" data-back>❮ Games</button>
+        <div class="glass-card game-wrapper">
+          <h2 class="script-font">Match Our Memories 🧩</h2>
+          <p>Flip the cards to match pairs of our photos!</p>
+          <div id="level-btns" class="level-btns"></div>
+          <p id="best-score" class="status-text"></p>
+          <div class="game-stats">
+            <span>Moves: <strong id="move-count">0</strong></span>
+            <button id="restart-game-btn" class="secondary-btn">Shuffle &amp; Restart</button>
+          </div>
+          <div id="memory-board" class="memory-board"></div>
+          <div id="game-win-msg" class="win-banner hidden">
+            🎉 You matched all our memories! I love you so much! ❤️
+          </div>
+        </div>
+      </div>
+
+      <div id="g-quiz" class="hidden">
+        <button class="secondary-btn" data-back>❮ Games</button>
+        <div class="glass-card fun-card">
+          <h2 class="script-font">How well do we know us? 💞</h2>
+          <div id="quiz-body"></div>
+        </div>
+      </div>
+
+      <div id="g-which" class="hidden">
+        <button class="secondary-btn" data-back>❮ Games</button>
+        <div class="glass-card fun-card">
+          <h2 class="script-font">Which memory? 🧐</h2>
+          <div id="which-body"></div>
+        </div>
+      </div>
+
+      <div id="g-wyr" class="hidden">
+        <button class="secondary-btn" data-back>❮ Games</button>
+        <div class="glass-card fun-card">
+          <h2 class="script-font">Would you rather? 🤔</h2>
+          <div id="wyr-body"></div>
         </div>
       </div>
     </section>
@@ -379,6 +417,6 @@
     </div>
   </div>
 
-  <script type="module" src="script.js?v=17"></script>
+  <script type="module" src="script.js?v=18"></script>
 </body>
 </html>
