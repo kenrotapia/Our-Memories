@@ -573,3 +573,10 @@ body.tree-open #main-app, body.tree-open .particle { display: none !important; }
 #tree-star { position: relative; text-shadow: none; }
 #tree-star::before { content: ""; position: absolute; inset: -18px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 220, 120, 0.95) 0%, rgba(255, 209, 102, 0.4) 35%, transparent 70%); z-index: -1; pointer-events: none; animation: starFade 2.4s ease-in-out infinite; will-change: opacity; }
 @keyframes starFade { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+
+/* Night sky and random lights around the tree */
+#tree-screen { background: radial-gradient(ellipse at 50% 35%, #1f4b73 0%, #0d2342 45%, #060d1f 100%); }
+#tree-screen > :not(#tree-lights) { position: relative; z-index: 1; }
+#tree-lights { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+#tree-lights span { position: absolute; border-radius: 50%; opacity: 0; background: radial-gradient(circle, rgba(var(--color), 1) 0%, rgba(var(--color), 0.35) 30%, transparent 70%); animation: lightFade ease-in-out infinite; }
+@keyframes lightFade { 0%, 100% { opacity: 0; } 50% { opacity: 0.9; } }

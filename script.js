@@ -1662,8 +1662,39 @@ function decorateTree() {
   });
 }
 
+// Soft lights that fade in and out at random spots around the tree
+function scatterLights() {
+  let layer = el("tree-lights");
+  if (!layer) {
+    layer = document.createElement("div");
+    layer.id = "tree-lights";
+    layer.setAttribute("aria-hidden", "true");
+    el("tree-screen").prepend(layer);
+  }
+  layer.innerHTML = "";
+  const colors = ["255,209,102", "255,107,129", "116,192,252", "140,233,154", "229,153,247"];
+  const place = function(light) {
+    light.style.left = Math.random() * 100 + "%";
+    light.style.top = Math.random() * 100 + "%";
+  };
+  for (let i = 0; i < 18; i++) {
+    const light = document.createElement("span");
+    const size = 28 + Math.random() * 52;
+    light.style.width = light.style.height = size + "px";
+    light.style.margin = -size / 2 + "px";
+    light.style.setProperty("--color", colors[i % colors.length]);
+    light.style.animationDuration = 2.5 + Math.random() * 3 + "s";
+    light.style.animationDelay = -Math.random() * 5 + "s";
+    place(light);
+    // Move to a new spot each time it has faded out
+    light.addEventListener("animationiteration", function() { place(light); });
+    layer.appendChild(light);
+  }
+}
+
 el("mini-tree").addEventListener("click", function() {
   decorateTree();
+  scatterLights();
   el("tree-message").textContent = "Tap an ornament to see a memory. The star holds a secret ⭐";
   el("tree-screen").classList.remove("hidden");
   document.body.classList.add("tree-open");
