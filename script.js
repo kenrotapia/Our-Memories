@@ -185,7 +185,10 @@ function updateBirthdayCard() {
   const list = comingBirthdays(now);
   const theme = themeChoice === "auto" ? autoTheme(now) : themeChoice;
   const newYear = !list.length && themeChoice === "auto" && theme === "newyear";
-  card.classList.toggle("hidden", !list.length && !newYear);
+  // Christmas countdown: Nov 28 to Dec 25
+  const md = (now.getMonth() + 1) * 100 + now.getDate();
+  const xmas = !list.length && themeChoice === "auto" && md >= 1128 && md <= 1225;
+  card.classList.toggle("hidden", !list.length && !newYear && !xmas);
   card.innerHTML = "";
 
   function add(text, css) {
@@ -201,6 +204,22 @@ function updateBirthdayCard() {
     add("Welcome to");
     add("Happy New Year, My Love", "font-size:2.2rem;font-weight:800;line-height:1.15;margin:6px 0");
     add("Back to the normal theme on Jan 6");
+    return;
+  }
+  if (xmas) {
+    const left = daysUntil([12, 25], now);
+    if (left === 0) {
+      add("🎄 Merry Christmas,");
+      add("My Love!", "font-size:2.4rem;font-weight:800");
+      return;
+    }
+    add("🎄 Christmas in");
+    add(String(left), big);
+    add((left === 1 ? "day" : "days") + ", December 25");
+    const bar = add("", "height:8px;border-radius:8px;background:rgba(255,255,255,.25);margin:12px 0 0;overflow:hidden");
+    const done = document.createElement("div");
+    done.style.cssText = "height:100%;background:var(--gold);width:" + Math.round((27 - left) / 27 * 100) + "%";
+    bar.appendChild(done);
     return;
   }
   if (!list.length) return;
