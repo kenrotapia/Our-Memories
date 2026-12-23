@@ -27,7 +27,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 
-let ANNIVERSARY_DATE = "2025-12-25"; // Default only; change it in the admin panel
+let ANNIVERSARY_DATE = "2025-04-22"; // Default only; change it in the admin panel
 let HER_BIRTHDAY = "";
 let themeChoice = "auto";
 let allMemories = [];
@@ -133,7 +133,7 @@ const GREETINGS = {
   christmas: "Merry Christmas, My Love", valentine: "Happy Valentine's, My Love",
   mybirthday: "It's My Birthday Month 💙", herbirthday: "Happy Birthday, My Love 🩷",
   halloween: "Happy Halloween, Boo 🎃", newyear: "Happy New Year, My Love",
-  birthday: "Happy Birthday!", romantic: "Our Memories"
+  birthday: "Happy Birthday!", romantic: "Our Memories", anniversary: "Happy Anniversary, My Love"
 };
 
 // Birthdays as [month, day]. Faith's comes from the admin settings.
@@ -150,12 +150,21 @@ function daysUntil(monthDay, now) {
   return Math.round((next - today) / 86400000);
 }
 
-// Birthdays 10 days away or less, nearest first
-function comingBirthdays(now) {
+function anniversaryParts() {
+  const p = ANNIVERSARY_DATE.split("-").map(Number);
+  return [p[1], p[2]];
+}
+
+// Everything that has a countdown at the top today, nearest first
+function comingEvents(now) {
   return [
-    { name: "Kenro", theme: "mybirthday", days: daysUntil(MY_BIRTHDAY, now) },
-    { name: "Faith", theme: "herbirthday", days: daysUntil(herBirthdayParts(), now) }
-  ].filter(function(b) { return b.days <= 10; })
+    { kind: "birthday", name: "Kenro", theme: "mybirthday", date: MY_BIRTHDAY, from: 10 },
+    { kind: "birthday", name: "Faith", theme: "herbirthday", date: herBirthdayParts(), from: 10 },
+    { kind: "anniversary", theme: "anniversary", date: anniversaryParts(), from: 5 },
+    { kind: "valentine", theme: "valentine", date: [2, 14], from: 10 },
+    { kind: "christmas", theme: "christmas", date: [12, 25], from: 27 }
+  ].map(function(e) { e.days = daysUntil(e.date, now); return e; })
+   .filter(function(e) { return e.days <= e.from; })
    .sort(function(a, b) { return a.days - b.days; });
 }
 
@@ -163,18 +172,22 @@ function comingBirthdays(now) {
 function autoTheme(now = new Date()) {
   const month = now.getMonth() + 1;
   const md = month * 100 + now.getDate();
-  const birthdays = comingBirthdays(now);
-  if (birthdays.length) return birthdays[0].theme;
+  // Our own days come before holidays
+  const ours = comingEvents(now).filter(function(e) { return e.kind === "birthday" || e.kind === "anniversary"; });
+  if (ours.length) return ours[0].theme;
   if (md >= 1128 && md <= 1227) return "christmas";
   if (md >= 1228 || md <= 105) return "newyear";
   return { 2: "valentine", 10: "halloween" }[month] || "romantic";
 }
 
-const SOON_TITLES = { mybirthday: "Kenro's Birthday Is Coming 💙", herbirthday: "Faith's Birthday Is Coming 🩷" };
+const SOON_TITLES = {
+  mybirthday: "Kenro's Birthday Is Coming 💙", herbirthday: "Faith's Birthday Is Coming 🩷",
+  anniversary: "Our Anniversary Is Coming 💞"
+};
 
 function greetingFor(theme) {
-  const next = comingBirthdays(new Date())[0];
-  if (themeChoice === "auto" && next && next.days > 0) return SOON_TITLES[theme];
+  const event = comingEvents(new Date()).find(function(e) { return e.theme === theme; });
+  if (themeChoice === "auto" && event && event.days > 0 && SOON_TITLES[theme]) return SOON_TITLES[theme];
   if (theme === "mybirthday") return "Happy Birthday, Kenro 💙";
   return GREETINGS[theme];
 }
@@ -182,14 +195,13 @@ function greetingFor(theme) {
 function updateBirthdayCard() {
   const card = document.getElementById("bday-card");
   const now = new Date();
-  const list = comingBirthdays(now);
-  const theme = themeChoice === "auto" ? autoTheme(now) : themeChoice;
-  const newYear = !list.length && themeChoice === "auto" && theme === "newyear";
-  // Christmas countdown: Nov 28 to Dec 25
-  const md = (now.getMonth() + 1) * 100 + now.getDate();
-  const xmas = !list.length && themeChoice === "auto" && md >= 1128 && md <= 1225;
-  card.classList.toggle("hidden", !list.length && !newYear && !xmas);
+  const list = comingEvents(now);
+  const newYear = !list.length && themeChoice === "auto" && autoTheme(now) === "newyear";
+  card.classList.toggle("hidden", !list.length && !newYear);
   card.innerHTML = "";
+  // The lower anniversary line moves to the top during the last 5 days
+  document.getElementById("countdown-text").classList.toggle("hidden",
+    list.some(function(e) { return e.kind === "anniversary"; }));
 
   function add(text, css) {
     const el = document.createElement("div");
@@ -198,51 +210,42 @@ function updateBirthdayCard() {
     card.appendChild(el);
     return el;
   }
-  const big = "font-size:4.5rem;font-weight:800;line-height:1.1";
+  const heading = "font-size:2.2rem;font-weight:800;line-height:1.15;margin:6px 0";
 
   if (newYear) {
-    add("Welcome to");
-    add("Happy New Year, My Love", "font-size:2.2rem;font-weight:800;line-height:1.15;margin:6px 0");
-    add("Back to the normal theme on Jan 6");
-    return;
-  }
-  if (xmas) {
-    const left = daysUntil([12, 25], now);
-    if (left === 0) {
-      add("🎄 Merry Christmas,");
-      add("My Love!", "font-size:2.4rem;font-weight:800");
-      return;
-    }
-    add("🎄 Christmas in");
-    add(String(left), big);
-    add((left === 1 ? "day" : "days") + ", December 25");
-    const bar = add("", "height:8px;border-radius:8px;background:rgba(255,255,255,.25);margin:12px 0 0;overflow:hidden");
-    const done = document.createElement("div");
-    done.style.cssText = "height:100%;background:var(--gold);width:" + Math.round((27 - left) / 27 * 100) + "%";
-    bar.appendChild(done);
+    add("🎆", "font-size:3rem");
+    add("Happy New Year, My Love", heading);
+    add("Here's to another year of us 🥂");
     return;
   }
   if (!list.length) return;
 
-  function dateOf(b) {
-    const md = b.name === "Kenro" ? MY_BIRTHDAY : herBirthdayParts();
-    return new Date(2000, md[0] - 1, md[1]).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+  function labelOf(e) {
+    return { birthday: e.name + "'s birthday", anniversary: "Our anniversary",
+      valentine: "Valentine's Day", christmas: "Christmas" }[e.kind];
+  }
+  function dateOf(e) {
+    return new Date(2000, e.date[0] - 1, e.date[1]).toLocaleDateString("en-US", { month: "long", day: "numeric" });
   }
   const first = list[0];
   if (first.days === 0) {
-    add("🎂 Happy Birthday,");
-    add(first.name + "!", "font-size:2.4rem;font-weight:800");
+    const years = now.getFullYear() - Number(ANNIVERSARY_DATE.slice(0, 4));
+    add({ birthday: "🎂", anniversary: "💞", valentine: "💘", christmas: "🎄" }[first.kind], "font-size:3rem");
+    add({ birthday: "Happy Birthday, " + first.name + "!", anniversary: "Happy Anniversary, My Love",
+      valentine: "Happy Valentine's, My Love", christmas: "Merry Christmas, My Love" }[first.kind], heading);
+    if (first.kind === "anniversary" && years > 0) add(years + (years === 1 ? " year of us" : " years of us"));
   } else {
-    add(first.name + "'s birthday in");
-    add(String(first.days), big);
+    add({ birthday: "🎁 ", anniversary: "💍 ", valentine: "💘 ", christmas: "🎄 " }[first.kind] + labelOf(first) + " in");
+    add(String(first.days), "font-size:4.5rem;font-weight:800;line-height:1.1");
     add((first.days === 1 ? "day, " : "days, ") + dateOf(first));
     const track = add("", "height:8px;border-radius:8px;background:rgba(255,255,255,.25);margin:12px 0 0;overflow:hidden");
     const fill = document.createElement("div");
-    fill.style.cssText = "height:100%;background:var(--gold);width:" + (10 - first.days) * 10 + "%";
+    fill.style.cssText = "height:100%;background:var(--gold);width:" + Math.round((first.from - first.days) / first.from * 100) + "%";
     track.appendChild(fill);
   }
-  list.slice(1).forEach(function(b) {
-    add(b.name + "'s birthday in " + b.days + (b.days === 1 ? " day, " : " days, ") + dateOf(b), "font-size:.9rem;margin-top:10px");
+  list.slice(1).forEach(function(e) {
+    add(e.days === 0 ? labelOf(e) + " is today!" : labelOf(e) + " in " + e.days + (e.days === 1 ? " day, " : " days, ") + dateOf(e),
+      "font-size:.9rem;margin-top:10px");
   });
 }
 
@@ -263,7 +266,7 @@ function showTheme(customTitle) {
 const STICKERS = {
   christmas: "🎅 🎄 🎁 ⛄ 🦌", valentine: "💘 🌹 🍫 🧸 💌", mybirthday: "🎂 💙 🎮 🎈 👑",
   herbirthday: "🎀 🩷 🎂 🌸 👸", halloween: "🎃 👻 🍬 🦇 🕸️", newyear: "🎆 🥂 🎉 🕛 ✨",
-  birthday: "🎂 🎈 🎁 🎉 🥳", romantic: "🌹 💞 🧸 🌙 💌"
+  birthday: "🎂 🎈 🎁 🎉 🥳", anniversary: "💍 💞 🌹 🥂 💌", romantic: "🌹 💞 🧸 🌙 💌"
 };
 
 // Secret messages: one per sticker. Edit these in your own words.
@@ -978,7 +981,8 @@ function startParticles() {
     mybirthday: ["💙", "🎈", "✨"],
     herbirthday: ["🩷", "🌸", "🎀"],
     halloween: ["🎃", "🦇", "👻"],
-    newyear: ["🎆", "✨", "🎉"]
+    newyear: ["🎆", "✨", "🎉"],
+    anniversary: ["💞", "🌹", "✨"]
   };
   const icons = symbols[theme] || symbols.christmas;
 

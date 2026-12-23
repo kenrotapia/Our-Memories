@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" href="icon-192.png" />
   <meta name="theme-color" content="#0b1a12" />
-  <link rel="stylesheet" href="style.css?v=19" />
+  <link rel="stylesheet" href="style.css?v=20" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -59,6 +59,11 @@
       </div>
     </div>
 
+    <!-- Countdown: first thing on the screen -->
+    <section class="container">
+      <div id="bday-card" class="glass-card countdown-card hidden" style="flex-direction:column;align-items:stretch;gap:0;text-align:center"></div>
+    </section>
+
     <!-- Love Letter Box -->
     <div id="sticker-strip" class="container sticker-strip"></div>
     <div class="container sticker-area">
@@ -74,7 +79,6 @@
     </section>
 
     <section class="container">
-      <div id="bday-card" class="glass-card countdown-card hidden"></div>
       <div class="glass-card countdown-card">
         <p id="countdown-text"></p>
         <p id="reason-text" class="reason-text"></p>
@@ -285,6 +289,7 @@
           <option value="herbirthday">🩷 Her Birthday (Pink)</option>
           <option value="halloween">🎃 Halloween</option>
           <option value="newyear">🎆 New Year</option>
+          <option value="anniversary">💞 Anniversary (Wine & Rose)</option>
           <option value="christmas">🎄 Christmas (Red, Green & Snow)</option>
           <option value="valentine">💖 Valentine's Day (Pink, Red & Hearts)</option>
           <option value="birthday">🎂 Birthday (Gold, Purple & Confetti)</option>
@@ -419,6 +424,6 @@
   </div>
 
   <script src="appback.js?v=2" defer></script>
-  <script type="module" src="script.js?v=21"></script>
+  <script type="module" src="script.js?v=22"></script>
 </body>
 </html>

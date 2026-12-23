@@ -641,10 +641,4 @@ body.lite #tree-star::before { opacity: 0.6; }
 .which-opt.wrong { border-color: #e03131; }
 .list-row.wrong span { color: #ffc9c9; }
 
-/* Android app: keep the header out from under the status bar, and the bottom bar above the gesture bar */
-.glass-header { padding-top: calc(15px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); }
-@media (max-width: 649px) {
-  .glass-header { padding-top: calc(10px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px))); }
-  .nav-tabs { padding-bottom: calc(8px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
-  .music-bar { bottom: calc(76px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))); }
-}
+[data-theme="anniversary"] { --bg-gradient: linear-gradient(150deg, #2b0614 0%, #7a1232 55%, #c2566a 100%); --accent: #c2255c; --accent-hover: #d6336c; --gold: #ffe08a; }
