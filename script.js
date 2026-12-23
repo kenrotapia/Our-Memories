@@ -2449,20 +2449,35 @@ function closeLoader() {
   loadTimers.forEach(clearTimeout);
   loadTimers = [];
   clearInterval(heartTimer);
+  clearInterval(progressTimer);
   heartTimer = null;
   byId("heart-area").innerHTML = "";
   byId("heart-game").classList.add("hidden");
   byId("loader").classList.add("hidden");
 }
 
-function setProgress(value) {
+const MIN_LOADING = 3000; // shortest time the loading screen stays, in milliseconds
+let loadStart = 0;
+let loadTarget = 0;
+let progressTimer = null;
+
+function drawProgress() {
+  // The bar never runs ahead of the minimum time, so it fills gradually
+  const value = Math.min(loadTarget, Math.round((Date.now() - loadStart) / MIN_LOADING * 100));
   byId("load-fill").style.width = value + "%";
   byId("load-percent").textContent = value + "%";
+}
+
+function setProgress(value) {
+  loadTarget = value;
+  drawProgress();
 }
 
 function showLoader() {
   closeLoader();
   loadState = "loading";
+  loadStart = Date.now();
+  progressTimer = setInterval(drawProgress, 100);
   setProgress(10);
   byId("loader-title").textContent = "Opening our memories";
   byId("load-label").textContent = "Loading photos";
@@ -2470,11 +2485,11 @@ function showLoader() {
   byId("open-book-btn").textContent = "Open the book now";
   byId("open-book-btn").classList.add("hidden");
   byId("loader").classList.remove("hidden");
-  // Fast loads never see the game
+  // The game only appears when loading is really slow
   loadTimers.push(setTimeout(function() {
     startHearts();
     byId("open-book-btn").classList.remove("hidden");
-  }, 1500));
+  }, 4000));
   loadTimers.push(setTimeout(loadingFailed, 25000));
 }
 
@@ -2482,11 +2497,14 @@ function finishLoading() {
   if (loadState !== "loading" && loadState !== "failed") return;
   loadState = "ready";
   loadTimers.forEach(clearTimeout);
-  setProgress(100);
-  byId("load-label").textContent = "Your photos are ready";
-  // Never cut off a game in progress
-  if (heartScore > 0 && heartTimer) byId("open-book-btn").classList.remove("hidden");
-  else closeLoader();
+  loadTarget = 100;
+  loadTimers = [setTimeout(function() {
+    drawProgress();
+    byId("load-label").textContent = "Your photos are ready";
+    // Never cut off a game in progress
+    if (heartScore > 0 && heartTimer) byId("open-book-btn").classList.remove("hidden");
+    else closeLoader();
+  }, Math.max(0, MIN_LOADING - (Date.now() - loadStart)) + 300)];
 }
 
 function loadingFailed() {
