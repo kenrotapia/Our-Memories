@@ -3,7 +3,7 @@
 (function () {
   var isApp = /; wv\)/.test(navigator.userAgent) || !!window.Capacitor ||
     (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
-  if (!isApp || !window.history || !history.pushState) return;
+  if (!isApp) return;
 
   var layers = [
     ["lightbox", "close-lightbox"],
@@ -53,16 +53,37 @@
     t._h = setTimeout(function () { t.style.display = "none"; }, 2000);
   }
 
-  function pushGuard() { history.pushState({ om: 1 }, ""); }
-  if (!(history.state && history.state.om)) pushGuard();
-
   var armed = false;
-  window.addEventListener("popstate", function () {
-    if (closeOne()) { pushGuard(); return; }
+  function onBack() {
+    if (closeOne()) return;
     if (!armed) {
       armed = true;
       toast("Press back again to exit");
-      setTimeout(function () { armed = false; pushGuard(); }, 2000);
+      setTimeout(function () { armed = false; }, 2000);
+      return true;
     }
-  });
+    return "exit";
+  }
+
+  var cap = window.Capacitor;
+  var appPlugin = cap && cap.Plugins && cap.Plugins.App;
+  var native = appPlugin && typeof appPlugin.addListener === "function" &&
+    (!cap.isPluginAvailable || cap.isPluginAvailable("App"));
+
+  if (native) {
+    // Reliable way: the app plugin tells us every time Back is pressed.
+    appPlugin.addListener("backButton", function () {
+      var r = onBack();
+      if (r === "exit") appPlugin.exitApp();
+    });
+  } else {
+    // Fallback (browser-like): history trick.
+    function pushGuard() { history.pushState({ om: 1 }, ""); }
+    if (!(history.state && history.state.om)) pushGuard();
+    window.addEventListener("popstate", function () {
+      var r = onBack();
+      if (r === "exit") return;
+      pushGuard();
+    });
+  }
 })();
