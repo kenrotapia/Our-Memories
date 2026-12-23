@@ -8,26 +8,68 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="icon" href="icon-192.png" />
+  <script>try { document.documentElement.setAttribute("data-mode", localStorage.getItem("mode") || "dark"); } catch (e) {}</script>
   <meta name="theme-color" content="#0b1a12" />
-  <link rel="stylesheet" href="style.css?v=20" />
+  <link rel="stylesheet" href="style.css?v=21" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
   <!-- Floating Seasonal Particles -->
   <div id="particles-container"></div>
 
+  <!-- Startup splash -->
+  <div id="splash" class="overlay-screen soft">
+    <div class="glass-card lock-box">
+      <div class="lock-icon">🎁</div>
+      <p id="splash-text">Opening…</p>
+      <button id="splash-retry" class="primary-btn hidden" onclick="location.reload()">Try again</button>
+    </div>
+  </div>
+
   <!-- Lock Screen -->
-  <div id="lock-screen" class="overlay-screen">
+  <div id="lock-screen" class="overlay-screen soft hidden">
     <div class="glass-card lock-box">
       <div class="lock-icon">🎁</div>
       <h1 id="lock-title">A Special Gift For You</h1>
       <p>Log in to open our memories</p>
+      <p id="offline-note" class="offline-note hidden">No internet. Your book stays closed until you are back online.</p>
       <input type="email" id="email-input" placeholder="Email" autocomplete="username" />
       <input type="password" id="password-input" placeholder="Password" autocomplete="current-password" />
+      <div class="lock-options">
+        <label><input type="checkbox" id="show-password" /> Show password</label>
+        <label><input type="checkbox" id="stay-logged" checked /> Stay logged in on this phone</label>
+      </div>
       <button id="unlock-btn" class="primary-btn">Unlock Memories</button>
+      <button id="wait-game-btn" class="outline-btn">Play a game while you wait</button>
       <p id="lock-error" class="error-text"></p>
     </div>
   </div>
+
+  <!-- Loading screen with Catch the hearts -->
+  <div id="loader" class="overlay-screen soft hidden">
+    <div class="glass-card lock-box">
+      <h2 id="loader-title">Opening our memories</h2>
+      <div id="loader-progress">
+        <div class="load-track"><div id="load-fill"></div></div>
+        <div class="load-row"><span id="load-label">Loading photos</span><strong id="load-percent">0%</strong></div>
+      </div>
+      <div id="heart-game" class="hidden">
+        <div id="heart-area"></div>
+        <div class="load-row"><span>Catch the hearts · Best <b id="heart-best">0</b></span><strong>Score <span id="heart-score">0</span></strong></div>
+      </div>
+      <button id="open-book-btn" class="primary-btn hidden">Open the book now</button>
+    </div>
+  </div>
+
+  <script>
+    // If the app can't start (no internet), offer a retry instead of waiting forever
+    setTimeout(function () {
+      var s = document.getElementById("splash");
+      if (s.classList.contains("hidden")) return;
+      document.getElementById("splash-text").textContent = "Still opening. Check your internet.";
+      document.getElementById("splash-retry").classList.remove("hidden");
+    }, 10000);
+  </script>
 
   <!-- Main Website Content (Hidden until unlocked) -->
   <div id="main-app" class="hidden">
@@ -37,6 +79,7 @@
         <h1 id="site-title" class="script-font">Merry Christmas, My Love</h1>
         <button id="admin-toggle-btn" class="icon-btn" title="Admin Settings" hidden>⚙️</button>
         <button id="lite-btn" class="secondary-btn" aria-pressed="false">⚡ Lite: Off</button>
+        <button id="mode-btn" class="secondary-btn">☀️ Light</button>
         <button id="logout-btn" class="secondary-btn">Log out</button>
       </div>
       <nav class="nav-tabs">
@@ -424,6 +467,6 @@
   </div>
 
   <script src="appback.js?v=2" defer></script>
-  <script type="module" src="script.js?v=22"></script>
+  <script type="module" src="script.js?v=23"></script>
 </body>
 </html>

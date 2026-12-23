@@ -605,7 +605,7 @@ body.tree-open #main-app, body.tree-open .particle { display: none !important; }
   .header-top .icon-btn { margin-right: auto; }
   /* Blur is expensive on phones */
   * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-  .glass-card { background-color: rgba(10, 30, 20, 0.82); }
+  .glass-card { background-color: var(--card-solid, rgba(10, 30, 20, 0.82)); }
 }
 
 /* Lite mode */
@@ -642,3 +642,53 @@ body.lite #tree-star::before { opacity: 0.6; }
 .list-row.wrong span { color: #ffc9c9; }
 
 [data-theme="anniversary"] { --bg-gradient: linear-gradient(150deg, #2b0614 0%, #7a1232 55%, #c2566a 100%); --accent: #c2255c; --accent-hover: #d6336c; --gold: #ffe08a; }
+
+/* Light mode: soft backgrounds, dark text, the theme colour as accent */
+html[data-mode="light"], html[data-mode="light"][data-theme] {
+  --card-bg: rgba(255,255,255,0.78); --card-solid: rgba(255,251,247,0.95); --card-border: rgba(122,40,60,0.2);
+  --text-main: #3b2a25; --text-muted: #6b544c;
+}
+html[data-mode="light"][data-theme="christmas"] { --bg-gradient: linear-gradient(135deg, #fff6e6, #e9f3e6); --gold: #9b1c1c; }
+html[data-mode="light"][data-theme="valentine"] { --bg-gradient: linear-gradient(135deg, #fff1f2, #ffd6de); --gold: #a4133c; }
+html[data-mode="light"][data-theme="birthday"] { --bg-gradient: linear-gradient(135deg, #f8f0ff, #ead7ff); --gold: #6a1fb0; }
+html[data-mode="light"][data-theme="romantic"] { --bg-gradient: linear-gradient(135deg, #fff4ea, #fbdde0); --gold: #99374a; }
+html[data-mode="light"][data-theme="mybirthday"] { --bg-gradient: linear-gradient(135deg, #f0f7ff, #d6e8ff); --gold: #1d4ed8; }
+html[data-mode="light"][data-theme="herbirthday"] { --bg-gradient: linear-gradient(135deg, #fff0f7, #ffd6e9); --gold: #b0165a; }
+html[data-mode="light"][data-theme="halloween"] { --bg-gradient: linear-gradient(135deg, #fff5e6, #ffe0bd); --gold: #9a4a00; }
+html[data-mode="light"][data-theme="newyear"] { --bg-gradient: linear-gradient(135deg, #f5f2ff, #e2dbfa); --gold: #4c2f80; }
+html[data-mode="light"][data-theme="anniversary"] { --bg-gradient: linear-gradient(135deg, #fff3f1, #f7d3da); --gold: #7a1232; }
+html[data-mode="light"] input, html[data-mode="light"] select, html[data-mode="light"] textarea { background: #fff; color: #3b2a25; }
+html[data-mode="light"] .secondary-btn, html[data-mode="light"] .tab-btn, html[data-mode="light"] .react-btn, html[data-mode="light"] .corner-btn { background: rgba(122,40,60,0.09); color: #3b2a25; }
+html[data-mode="light"] .tab-btn.active, html[data-mode="light"] .corner-btn.active, html[data-mode="light"] .corner-panel .tab-btn.active, html[data-mode="light"] .level-btn.active { background: var(--accent); color: #fff; }
+html[data-mode="light"] .glass-header { background: rgba(255,250,245,0.96); }
+@media (max-width: 649px) { html[data-mode="light"] .nav-tabs { background: rgba(255,250,245,0.97); } }
+html[data-mode="light"] .timer div, html[data-mode="light"] .envelope-display, html[data-mode="light"] .list-row, html[data-mode="light"] .quiz-set { background: rgba(122,40,60,0.07); }
+html[data-mode="light"] .list-row .icon-btn { color: #3b2a25; }
+html[data-mode="light"] .error-text { color: #b00020; }
+html[data-mode="light"] .corner-panel { background: #fff7f2; }
+/* Dark screens keep light text */
+html[data-mode="light"] #lightbox, html[data-mode="light"] #recap, html[data-mode="light"] #tree-screen, html[data-mode="light"] .mini-tree, html[data-mode="light"] #book-cover {
+  --text-main: #fff; --text-muted: #e0e0e0; --gold: #ffd166; --card-bg: rgba(255,255,255,0.12); --card-solid: rgba(10,30,20,0.82); --card-border: rgba(255,255,255,0.25); color: #fff;
+}
+html[data-mode="light"] :is(#lightbox, #recap, #tree-screen) .secondary-btn { background: rgba(255,255,255,0.18); color: #fff; }
+
+/* Login, splash and loading screen: always soft pink */
+.overlay-screen.soft {
+  --accent: #c1121f; --accent-hover: #d62839; --gold: #8f1d24; --text-main: #3b2a25; --text-muted: #6b544c;
+  --card-bg: #fff9f3; --card-solid: #fff9f3; --card-border: #f0d5c4;
+  background: linear-gradient(160deg, #fff2e6, #ffdbe2); color: var(--text-main); overflow-y: auto;
+}
+.soft .lock-box { margin: auto; }
+.soft input { background: #fff; color: #3b2a25; }
+.lock-options { text-align: left; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px; }
+.lock-options label { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.lock-options input { width: auto; margin: 0; }
+.outline-btn { width: 100%; margin-top: 10px; padding: 11px; border-radius: 10px; border: 1px solid #8f1d24; background: none; color: #8f1d24; font-family: inherit; font-weight: 600; }
+.offline-note { background: #ffe9c6; border-radius: 10px; padding: 10px; }
+.lock-box p.offline-note { color: #6b4a00; }
+.load-track { height: 10px; border-radius: 8px; background: #f0d9c6; margin: 14px 0 8px; overflow: hidden; }
+#load-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.4s; }
+.load-row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; margin-bottom: 12px; }
+#heart-area { position: relative; height: 220px; overflow: hidden; border-radius: 14px; background: #ffe3ea; border: 1px solid #f5b8c6; margin: 8px 0 10px; touch-action: none; }
+.falling-heart { position: absolute; top: -44px; width: 44px; height: 44px; font-size: 1.8rem; border: none; background: none; cursor: pointer; animation: heartfall 3s linear forwards; }
+@keyframes heartfall { to { top: 100%; } }

@@ -3,7 +3,8 @@ import {
   getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc, updateDoc, query, where, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
-  getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut
+  getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut,
+  setPersistence, browserLocalPersistence, browserSessionPersistence
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 // ==========================================
@@ -50,6 +51,8 @@ async function login() {
   lockError.textContent = "";
   unlockBtn.disabled = true;
   try {
+    await setPersistence(auth, document.getElementById("stay-logged").checked
+      ? browserLocalPersistence : browserSessionPersistence);
     await signInWithEmailAndPassword(auth, emailInput.value.trim(), passwordInput.value);
   } catch (err) {
     console.error(err);
@@ -65,13 +68,21 @@ unlockBtn.addEventListener("click", login);
 });
 
 // Runs on page load and after logging in, so you stay logged in on your device
+let opened = false;
 onAuthStateChanged(auth, function(user) {
-  if (!user || lockScreen.classList.contains("hidden")) return;
+  document.getElementById("splash").classList.add("hidden");
+  if (!user) {
+    lockScreen.classList.remove("hidden");
+    return;
+  }
+  if (opened) return;
+  opened = true;
   isAdmin = user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
   document.getElementById("admin-toggle-btn").hidden = !isAdmin;
   passwordInput.value = "";
   lockScreen.classList.add("hidden");
   mainApp.classList.remove("hidden");
+  showLoader();
   initApp();
 });
 
@@ -85,9 +96,12 @@ document.getElementById("logout-btn").addEventListener("click", async function()
 // ==========================================
 async function initApp() {
   await loadSiteSettings();
+  setProgress(35);
   startParticles();
   try {
     await Promise.all([loadMemories(), loadSongs()]);
+    if (!navigator.onLine) throw new Error("offline");
+    finishLoading();
     loadNotes();
     loadContent();
     loadBucket();
@@ -97,6 +111,7 @@ async function initApp() {
     handlePendingPlay();
   } catch (err) {
     console.error("Error loading content:", err);
+    loadingFailed();
     document.getElementById("album-grid").innerHTML = '<p class="empty-msg">Could not load our memories. Please check your internet and refresh.</p>';
   }
 }
@@ -238,7 +253,7 @@ function updateBirthdayCard() {
     add({ birthday: "🎁 ", anniversary: "💍 ", valentine: "💘 ", christmas: "🎄 " }[first.kind] + labelOf(first) + " in");
     add(String(first.days), "font-size:4.5rem;font-weight:800;line-height:1.1");
     add((first.days === 1 ? "day, " : "days, ") + dateOf(first));
-    const track = add("", "height:8px;border-radius:8px;background:rgba(255,255,255,.25);margin:12px 0 0;overflow:hidden");
+    const track = add("", "height:8px;border-radius:8px;background:var(--card-border);margin:12px 0 0;overflow:hidden");
     const fill = document.createElement("div");
     fill.style.cssText = "height:100%;background:var(--gold);width:" + Math.round((first.from - first.days) / first.from * 100) + "%";
     track.appendChild(fill);
@@ -2387,3 +2402,136 @@ setInterval(function() {
     showTheme(lastCustomTitle);
   }
 }, 60000);
+
+// ==========================================
+// STARTUP: LOADING SCREEN, CATCH THE HEARTS, LIGHT AND DARK
+// ==========================================
+function byId(id) { return document.getElementById(id); }
+let loadTimers = [];
+let heartTimer = null;
+let heartScore = 0;
+let loadState = "idle"; // idle, loading, ready, failed, waiting
+
+function heartBest() {
+  try { return Number(localStorage.getItem("heartBest")) || 0; } catch (e) { return 0; }
+}
+
+function startHearts() {
+  if (heartTimer) return;
+  heartScore = 0;
+  byId("heart-score").textContent = "0";
+  byId("heart-best").textContent = heartBest();
+  byId("heart-game").classList.remove("hidden");
+  heartTimer = setInterval(function() {
+    const gold = Math.random() < 0.12;
+    const heart = document.createElement("button");
+    heart.type = "button";
+    heart.className = "falling-heart";
+    heart.textContent = gold ? "💛" : "❤️";
+    heart.setAttribute("aria-label", "Catch heart");
+    heart.style.left = Math.random() * 82 + "%";
+    heart.addEventListener("pointerdown", function() {
+      heart.remove();
+      heartScore += gold ? 2 : 1;
+      byId("heart-score").textContent = heartScore;
+      if (heartScore > heartBest()) {
+        byId("heart-best").textContent = heartScore;
+        try { localStorage.setItem("heartBest", heartScore); } catch (e) {}
+      }
+    });
+    heart.addEventListener("animationend", function() { heart.remove(); });
+    byId("heart-area").appendChild(heart);
+  }, 650);
+}
+
+function closeLoader() {
+  loadState = "idle";
+  loadTimers.forEach(clearTimeout);
+  loadTimers = [];
+  clearInterval(heartTimer);
+  heartTimer = null;
+  byId("heart-area").innerHTML = "";
+  byId("heart-game").classList.add("hidden");
+  byId("loader").classList.add("hidden");
+}
+
+function setProgress(value) {
+  byId("load-fill").style.width = value + "%";
+  byId("load-percent").textContent = value + "%";
+}
+
+function showLoader() {
+  closeLoader();
+  loadState = "loading";
+  setProgress(10);
+  byId("loader-title").textContent = "Opening our memories";
+  byId("load-label").textContent = "Loading photos";
+  byId("loader-progress").classList.remove("hidden");
+  byId("open-book-btn").textContent = "Open the book now";
+  byId("open-book-btn").classList.add("hidden");
+  byId("loader").classList.remove("hidden");
+  // Fast loads never see the game
+  loadTimers.push(setTimeout(function() {
+    startHearts();
+    byId("open-book-btn").classList.remove("hidden");
+  }, 1500));
+  loadTimers.push(setTimeout(loadingFailed, 25000));
+}
+
+function finishLoading() {
+  if (loadState !== "loading" && loadState !== "failed") return;
+  loadState = "ready";
+  loadTimers.forEach(clearTimeout);
+  setProgress(100);
+  byId("load-label").textContent = "Your photos are ready";
+  // Never cut off a game in progress
+  if (heartScore > 0 && heartTimer) byId("open-book-btn").classList.remove("hidden");
+  else closeLoader();
+}
+
+function loadingFailed() {
+  if (loadState !== "loading") return;
+  loadState = "failed";
+  byId("loader-title").textContent = "Your book is still closed";
+  byId("load-label").textContent = "Check your internet";
+  startHearts();
+  byId("open-book-btn").textContent = "Try again";
+  byId("open-book-btn").classList.remove("hidden");
+}
+
+byId("open-book-btn").addEventListener("click", function() {
+  if (loadState === "failed") location.reload();
+  else closeLoader();
+});
+
+byId("wait-game-btn").addEventListener("click", function() {
+  closeLoader();
+  loadState = "waiting";
+  byId("loader-title").textContent = "Play while you wait";
+  byId("loader-progress").classList.add("hidden");
+  byId("open-book-btn").textContent = "Back to login";
+  byId("open-book-btn").classList.remove("hidden");
+  byId("loader").classList.remove("hidden");
+  startHearts();
+});
+
+byId("show-password").addEventListener("change", function() {
+  passwordInput.type = this.checked ? "text" : "password";
+});
+
+function showOnlineState() {
+  byId("offline-note").classList.toggle("hidden", navigator.onLine);
+}
+window.addEventListener("online", showOnlineState);
+window.addEventListener("offline", showOnlineState);
+showOnlineState();
+
+function setMode(mode) {
+  document.documentElement.setAttribute("data-mode", mode);
+  byId("mode-btn").textContent = mode === "light" ? "🌙 Dark" : "☀️ Light";
+  try { localStorage.setItem("mode", mode); } catch (e) {}
+}
+setMode(document.documentElement.getAttribute("data-mode") || "dark");
+byId("mode-btn").addEventListener("click", function() {
+  setMode(document.documentElement.getAttribute("data-mode") === "light" ? "dark" : "light");
+});
