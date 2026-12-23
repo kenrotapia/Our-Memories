@@ -692,3 +692,13 @@ html[data-mode="light"] :is(#lightbox, #recap, #tree-screen) .secondary-btn { ba
 #heart-area { position: relative; height: 220px; overflow: hidden; border-radius: 14px; background: #ffe3ea; border: 1px solid #f5b8c6; margin: 8px 0 10px; touch-action: none; }
 .falling-heart { position: absolute; top: -44px; width: 44px; height: 44px; font-size: 1.8rem; border: none; background: none; cursor: pointer; animation: heartfall 3s linear forwards; }
 @keyframes heartfall { to { top: 100%; } }
+
+/* Smoother motion (Lite mode and the phone's reduce-motion setting still turn animations off) */
+.overlay-screen { animation: softIn 0.45s ease both; }
+.overlay-screen .glass-card, .cover { animation: floatIn 0.55s cubic-bezier(.22,.8,.3,1) both; }
+.cover.opening { animation: openCover 1.2s cubic-bezier(.55,0,.25,1) forwards; }
+#loader.leaving { opacity: 0; pointer-events: none; transition: opacity 0.45s ease; animation: none; }
+button { transition: transform 0.18s ease, background-color 0.25s ease; }
+button:active:not(.cover):not(.falling-heart) { transform: scale(0.95); }
+@keyframes softIn { from { opacity: 0; } }
+@keyframes floatIn { from { opacity: 0; transform: translateY(16px) scale(0.97); } }

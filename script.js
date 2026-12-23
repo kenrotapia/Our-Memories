@@ -1439,7 +1439,7 @@ function showCover() {
 }
 el("open-book-btn").addEventListener("click", function() {
   this.classList.add("opening");
-  setTimeout(function() { el("book-cover").classList.add("hidden"); }, 900);
+  setTimeout(function() { el("book-cover").classList.add("hidden"); }, 1200);
 });
 
 function showOnThisDay() {
@@ -2444,7 +2444,23 @@ function startHearts() {
   }, 650);
 }
 
+let leaveTimer = null;
+
+// Fade the loading screen away instead of cutting it off
+function fadeOutLoader() {
+  closeLoader();
+  const loader = byId("loader");
+  loader.classList.remove("hidden");
+  loader.classList.add("leaving");
+  leaveTimer = setTimeout(function() {
+    loader.classList.add("hidden");
+    loader.classList.remove("leaving");
+  }, 450);
+}
+
 function closeLoader() {
+  clearTimeout(leaveTimer);
+  byId("loader").classList.remove("leaving");
   loadState = "idle";
   loadTimers.forEach(clearTimeout);
   loadTimers = [];
@@ -2482,13 +2498,13 @@ function showLoader() {
   byId("loader-title").textContent = "Opening our memories";
   byId("load-label").textContent = "Loading photos";
   byId("loader-progress").classList.remove("hidden");
-  byId("open-book-btn").textContent = "Open the book now";
-  byId("open-book-btn").classList.add("hidden");
+  byId("loader-open-btn").textContent = "Open the book now";
+  byId("loader-open-btn").classList.add("hidden");
   byId("loader").classList.remove("hidden");
   // The game only appears when loading is really slow
   loadTimers.push(setTimeout(function() {
     startHearts();
-    byId("open-book-btn").classList.remove("hidden");
+    byId("loader-open-btn").classList.remove("hidden");
   }, 4000));
   loadTimers.push(setTimeout(loadingFailed, 25000));
 }
@@ -2502,8 +2518,8 @@ function finishLoading() {
     drawProgress();
     byId("load-label").textContent = "Your photos are ready";
     // Never cut off a game in progress
-    if (heartScore > 0 && heartTimer) byId("open-book-btn").classList.remove("hidden");
-    else closeLoader();
+    if (heartScore > 0 && heartTimer) byId("loader-open-btn").classList.remove("hidden");
+    else fadeOutLoader();
   }, Math.max(0, MIN_LOADING - (Date.now() - loadStart)) + 300)];
 }
 
@@ -2513,13 +2529,13 @@ function loadingFailed() {
   byId("loader-title").textContent = "Your book is still closed";
   byId("load-label").textContent = "Check your internet";
   startHearts();
-  byId("open-book-btn").textContent = "Try again";
-  byId("open-book-btn").classList.remove("hidden");
+  byId("loader-open-btn").textContent = "Try again";
+  byId("loader-open-btn").classList.remove("hidden");
 }
 
-byId("open-book-btn").addEventListener("click", function() {
+byId("loader-open-btn").addEventListener("click", function() {
   if (loadState === "failed") location.reload();
-  else closeLoader();
+  else fadeOutLoader();
 });
 
 byId("wait-game-btn").addEventListener("click", function() {
@@ -2527,8 +2543,8 @@ byId("wait-game-btn").addEventListener("click", function() {
   loadState = "waiting";
   byId("loader-title").textContent = "Play while you wait";
   byId("loader-progress").classList.add("hidden");
-  byId("open-book-btn").textContent = "Back to login";
-  byId("open-book-btn").classList.remove("hidden");
+  byId("loader-open-btn").textContent = "Back to login";
+  byId("loader-open-btn").classList.remove("hidden");
   byId("loader").classList.remove("hidden");
   startHearts();
 });
