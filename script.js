@@ -136,20 +136,108 @@ const GREETINGS = {
   birthday: "Happy Birthday!", romantic: "Our Memories"
 };
 
+// Birthdays as [month, day]. Faith's comes from the admin settings.
+const MY_BIRTHDAY = [7, 4];
+function herBirthdayParts() {
+  const p = HER_BIRTHDAY.split("-").map(Number);
+  return p.length === 3 ? [p[1], p[2]] : [7, 10];
+}
+
+function daysUntil(monthDay, now) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const next = new Date(today.getFullYear(), monthDay[0] - 1, monthDay[1]);
+  if (next < today) next.setFullYear(next.getFullYear() + 1);
+  return Math.round((next - today) / 86400000);
+}
+
+// Birthdays 10 days away or less, nearest first
+function comingBirthdays(now) {
+  return [
+    { name: "Kenro", theme: "mybirthday", days: daysUntil(MY_BIRTHDAY, now) },
+    { name: "Faith", theme: "herbirthday", days: daysUntil(herBirthdayParts(), now) }
+  ].filter(function(b) { return b.days <= 10; })
+   .sort(function(a, b) { return a.days - b.days; });
+}
+
 // Picks the theme from today's date
-function autoTheme() {
-  const month = new Date().getMonth() + 1;
-  if (month === 7) return "mybirthday"; // July 4
-  if (HER_BIRTHDAY && month === Number(HER_BIRTHDAY.split("-")[1])) return "herbirthday";
-  return { 1: "newyear", 2: "valentine", 10: "halloween", 12: "christmas" }[month] || "romantic";
+function autoTheme(now = new Date()) {
+  const month = now.getMonth() + 1;
+  const md = month * 100 + now.getDate();
+  const birthdays = comingBirthdays(now);
+  if (birthdays.length) return birthdays[0].theme;
+  if (md >= 1128 && md <= 1227) return "christmas";
+  if (md >= 1228 || md <= 105) return "newyear";
+  return { 2: "valentine", 10: "halloween" }[month] || "romantic";
+}
+
+const SOON_TITLES = { mybirthday: "Kenro's Birthday Is Coming 💙", herbirthday: "Faith's Birthday Is Coming 🩷" };
+
+function greetingFor(theme) {
+  const next = comingBirthdays(new Date())[0];
+  if (themeChoice === "auto" && next && next.days > 0) return SOON_TITLES[theme];
+  if (theme === "mybirthday") return "Happy Birthday, Kenro 💙";
+  return GREETINGS[theme];
+}
+
+function updateBirthdayCard() {
+  const card = document.getElementById("bday-card");
+  const now = new Date();
+  const list = comingBirthdays(now);
+  const theme = themeChoice === "auto" ? autoTheme(now) : themeChoice;
+  const newYear = !list.length && themeChoice === "auto" && theme === "newyear";
+  card.classList.toggle("hidden", !list.length && !newYear);
+  card.innerHTML = "";
+
+  function add(text, css) {
+    const el = document.createElement("div");
+    el.textContent = text;
+    el.style.cssText = css || "";
+    card.appendChild(el);
+    return el;
+  }
+  const big = "font-size:4.5rem;font-weight:800;line-height:1.1";
+
+  if (newYear) {
+    add("Welcome to");
+    add("Happy New Year, My Love", "font-size:2.2rem;font-weight:800;line-height:1.15;margin:6px 0");
+    add("Back to the normal theme on Jan 6");
+    return;
+  }
+  if (!list.length) return;
+
+  function dateOf(b) {
+    const md = b.name === "Kenro" ? MY_BIRTHDAY : herBirthdayParts();
+    return new Date(2000, md[0] - 1, md[1]).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+  }
+  const first = list[0];
+  if (first.days === 0) {
+    add("🎂 Happy Birthday,");
+    add(first.name + "!", "font-size:2.4rem;font-weight:800");
+  } else {
+    add(first.name + "'s birthday in");
+    add(String(first.days), big);
+    add((first.days === 1 ? "day, " : "days, ") + dateOf(first));
+    const track = add("", "height:8px;border-radius:8px;background:rgba(255,255,255,.25);margin:12px 0 0;overflow:hidden");
+    const fill = document.createElement("div");
+    fill.style.cssText = "height:100%;background:var(--gold);width:" + (10 - first.days) * 10 + "%";
+    track.appendChild(fill);
+  }
+  list.slice(1).forEach(function(b) {
+    add(b.name + "'s birthday in " + b.days + (b.days === 1 ? " day, " : " days, ") + dateOf(b), "font-size:.9rem;margin-top:10px");
+  });
 }
 
 // An empty title means "use the greeting that matches the theme"
+let lastCustomTitle = "";
+let shownDay = new Date().toDateString();
 function showTheme(customTitle) {
+  lastCustomTitle = customTitle;
   const theme = themeChoice === "auto" ? autoTheme() : themeChoice;
-  const isGreeting = !customTitle || Object.values(GREETINGS).includes(customTitle) || customTitle === "Merry Christmas, My Love";
+  const isGreeting = !customTitle || customTitle === "It's My Birthday Month 💙" ||
+    Object.values(GREETINGS).concat(Object.values(SOON_TITLES), "Happy Birthday, Kenro 💙").includes(customTitle);
+  updateBirthdayCard();
   applyTheme(theme);
-  document.getElementById("site-title").textContent = isGreeting ? GREETINGS[theme] : customTitle;
+  document.getElementById("site-title").textContent = isGreeting ? greetingFor(theme) : customTitle;
   document.getElementById("edit-title-input").value = isGreeting ? "" : customTitle;
 }
 
@@ -2266,3 +2354,13 @@ function handlePendingPlay() {
   showGame("g-quiz");
   joinQuiz(code).catch(function(err) { console.error(err); el("quiz-body").textContent = "Could not open that game."; });
 }
+
+// Apply today's theme right away, and again when the date changes
+showTheme("");
+setInterval(function() {
+  const day = new Date().toDateString();
+  if (day !== shownDay) {
+    shownDay = day;
+    showTheme(lastCustomTitle);
+  }
+}, 60000);
