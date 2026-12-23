@@ -702,3 +702,11 @@ button { transition: transform 0.18s ease, background-color 0.25s ease; }
 button:active:not(.cover):not(.falling-heart) { transform: scale(0.95); }
 @keyframes softIn { from { opacity: 0; } }
 @keyframes floatIn { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+
+/* Smooth hand-over: loading screen fades out while the book cover fades in */
+#loader.leaving { pointer-events: none; animation: loaderOut 0.65s ease both; }
+#loader.leaving .glass-card { animation: none; }
+@keyframes loaderOut { from { opacity: 1; } to { opacity: 0; } }
+#book-cover { transition: background-color 1s ease; }
+#book-cover.leaving { background-color: rgba(0, 0, 0, 0); pointer-events: none; }
+.overlay-screen { animation-duration: 0.6s; }

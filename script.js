@@ -106,7 +106,7 @@ async function initApp() {
     loadContent();
     loadBucket();
     loadCoupons();
-    showCover();
+    queueCover();
     showMiniTree();
     handlePendingPlay();
   } catch (err) {
@@ -1435,11 +1435,25 @@ function showCover() {
   if (coverShown) return;
   coverShown = true;
   el("open-book-btn").classList.remove("opening");
+  el("book-cover").classList.remove("leaving");
   el("book-cover").classList.remove("hidden");
+}
+// The cover only appears after the loading screen has started to fade away,
+// so "Tap to open" never pops up on top of the progress bar or the game.
+let coverQueued = false;
+function queueCover() {
+  coverQueued = true;
+  if (loadState === "idle") revealCover();
+}
+function revealCover() {
+  if (!coverQueued) return;
+  coverQueued = false;
+  showCover();
 }
 el("open-book-btn").addEventListener("click", function() {
   this.classList.add("opening");
-  setTimeout(function() { el("book-cover").classList.add("hidden"); }, 1200);
+  el("book-cover").classList.add("leaving");
+  setTimeout(function() { el("book-cover").classList.add("hidden"); }, 1300);
 });
 
 function showOnThisDay() {
@@ -2387,6 +2401,8 @@ function handlePendingPlay() {
   if (!pendingPlay) return;
   const code = pendingPlay;
   pendingPlay = "";
+  coverShown = true;
+  coverQueued = false;
   el("book-cover").classList.add("hidden");
   document.querySelector('[data-tab="games-tab"]').click();
   showGame("g-quiz");
@@ -2448,14 +2464,23 @@ let leaveTimer = null;
 
 // Fade the loading screen away instead of cutting it off
 function fadeOutLoader() {
-  closeLoader();
+  if (loadState === "leaving") return;
+  // Stop the timers but leave the screen as it is, so nothing jumps while it fades
+  loadState = "leaving";
+  loadTimers.forEach(clearTimeout);
+  loadTimers = [];
+  clearInterval(heartTimer);
+  clearInterval(progressTimer);
+  heartTimer = null;
   const loader = byId("loader");
   loader.classList.remove("hidden");
   loader.classList.add("leaving");
+  revealCover(); // the book cover fades in while the loading screen fades out
+  clearTimeout(leaveTimer);
   leaveTimer = setTimeout(function() {
-    loader.classList.add("hidden");
-    loader.classList.remove("leaving");
-  }, 450);
+    closeLoader();
+    revealCover(); // in case the data arrived after the fade
+  }, 700);
 }
 
 function closeLoader() {
