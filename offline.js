@@ -97,11 +97,14 @@
 
   // ---------- Updates ----------
   function versions(html) { return (html.match(/(script|style|appback|offline)\.(js|css)\?v=\d+/g) || []).sort().join(); }
-  const running = versions(document.documentElement.outerHTML);
+  let running = null;
+  function readRunning() { running = versions(document.documentElement.outerHTML); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", readRunning);
+  else readRunning();
   let updating = false;
 
   async function offerUpdate(html) {
-    if (updating || versions(html) === running) return;
+    if (updating || running === null || versions(html) === running) return;
     updating = true;
     const bar = node("button", "Downloading update…", "om-bar");
     document.body.appendChild(bar);
@@ -166,7 +169,11 @@
   const logout = document.getElementById("logout-btn");
   if (logout) logout.addEventListener("click", function() { if (window.caches) caches.delete("om-photos"); });
 
-  if ("serviceWorker" in navigator) {
+  const inApp = !!window.Capacitor || /; wv\)/.test(navigator.userAgent);
+  if (inApp && "serviceWorker" in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function(list) { list.forEach(function(r) { r.unregister(); }); });
+    if (window.caches) caches.delete("om-app");
+  } else if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("sw.js").catch(console.error);
     // Keep a copy of everything this page needed, so the first offline start works
     window.addEventListener("load", function() {
