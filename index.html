@@ -10,7 +10,7 @@
   <link rel="icon" href="icon-192.png" />
   <script>try { document.documentElement.setAttribute("data-mode", localStorage.getItem("mode") || "dark"); } catch (e) {}</script>
   <meta name="theme-color" content="#0b1a12" />
-  <link rel="stylesheet" href="style.css?v=27" />
+  <link rel="stylesheet" href="style.css?v=28" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -133,11 +133,11 @@
       <div id="album-grid" class="album-grid book-mode">
         <p class="empty-msg">No memories uploaded yet. </p>
       </div>
-    <!-- Love Letter Box -->
-    <div id="sticker-strip" class="container sticker-strip"></div>
-    <div class="container sticker-area">
+    <!-- Secret stickers: a small tray under the book -->
+    <div class="sticker-tray">
       <p id="sticker-hint"></p>
-      <p id="sticker-message" class="glass-card hidden" aria-live="polite"></p>
+      <div id="sticker-strip" class="sticker-strip"></div>
+      <p id="sticker-message" class="hidden" aria-live="polite"></p>
     </div>
 
     <section class="container">
@@ -517,7 +517,7 @@
   </div>
 
   <script src="appback.js?v=2" defer></script>
-  <script src="offline.js?v=3"></script>
-  <script type="module" src="script.js?v=31"></script>
+  <script src="offline.js?v=4"></script>
+  <script type="module" src="script.js?v=32"></script>
 </body>
 </html>
