@@ -1989,7 +1989,7 @@ el("lite-btn").addEventListener("click", function() {
 // ==========================================
 // 21. GAMES PAGE
 // ==========================================
-const GAME_PANELS = ["games-hub", "g-memory", "g-quiz", "g-which", "g-wyr", "g-howto", "g-hearts"];
+const GAME_PANELS = ["games-hub", "g-memory", "g-quiz", "g-which", "g-wyr", "g-howto", "g-hearts", "g-hang"];
 function mk(tag, className, text) {
   const n = document.createElement(tag);
   if (className) n.className = className;
@@ -2007,6 +2007,7 @@ const HOW_TO = {
   "g-hearts": ["Catch the hearts", "1 player · 30 seconds", ["Hearts fall from the top.", "Tap them before they reach the bottom.", "Gold hearts count double.", "Your best score is saved on this phone."]],
   "g-memory": ["Memory flip", "1 player · levels", ["Flip two cards to find matching photos.", "Fewer moves means a better score.", "Each level adds more pairs."]],
   "g-quiz": ["How well do we know us", "2 players", ["Start a game and send the invite link, or join with a code.", "Each of you writes 3 questions about yourself.", "Answer each other's within 20 seconds.", "See how well you know each other."]],
+  "g-hang": ["Hangman", "2 players", ["Start a game and give your love the code.", "One of you types a secret word.", "The other guesses letters, with 6 wrong guesses allowed.", "Then you swap."]],
   "g-which": ["Which memory?", "1 player · 5 rounds", ["A caption from the album is shown.", "Pick the matching photo out of four.", "It needs photos with captions."]],
   "g-wyr": ["Would you rather", "1 player · 10 questions", ["Pick A or B for each question.", "When you have both played, see how many matched."]]
 };
@@ -2031,6 +2032,7 @@ function startGame(id) {
   if (id === "g-hearts") startRound();
   if (id === "g-memory") setupMemoryGame();
   if (id === "g-quiz") quizHome();
+  if (id === "g-hang") hangHome();
   if (id === "g-which") startWhich();
   if (id === "g-wyr") startWyr();
 }
@@ -2091,7 +2093,7 @@ document.querySelectorAll("[data-back]").forEach(function(b) {
   b.addEventListener("click", function() { stopRoom(); showGame("games-hub"); });
 });
 document.querySelector('[data-tab="games-tab"]').addEventListener("click", function() {
-  if (!quizUnsub) showGame("games-hub");
+  if (!quizUnsub && !hangUnsub) showGame("games-hub");
 });
 
 // ---------- Memory game levels ----------
@@ -2243,6 +2245,7 @@ var pendingPlay = (new URLSearchParams(location.search).get("play") || "").toUpp
 if (new URLSearchParams(location.search).has("play")) history.replaceState(null, "", location.pathname);
 
 function stopRoom() {
+  if (hangUnsub) { hangUnsub(); hangUnsub = null; }
   if (quizUnsub) quizUnsub();
   quizUnsub = null; quizCode = ""; quizRoom = null; quizKey = ""; quizAdvancing = -1;
   clearInterval(quizTimer);
@@ -2273,6 +2276,7 @@ async function quizHome() {
   body.appendChild(list);
   try {
     const rooms = (await readAll(query(collection(db, "rooms"), where("players", "array-contains", me()))))
+      .filter(function(r) { return !r.game; })
       .sort(function(a, b) { return b.createdAt - a.createdAt; }).slice(0, 6);
     if (quizUnsub) return;
     if (rooms.length) list.appendChild(mk("h3", "", "Our games"));
@@ -2304,6 +2308,7 @@ async function joinQuiz(code) {
   const body = el("quiz-body");
   if (!snap.exists()) { body.textContent = "That game was not found 😢"; return; }
   const r = snap.data();
+  if (r.game === "hangman") { showGame("g-hang"); return joinHang(code); }
   if (r.host !== me()) {
     if (r.guest && r.guest !== me()) { body.textContent = "This game already has two players."; return; }
     if (!r.guest) await updateDoc(ref, { guest: me(), players: [r.host, me()] });
@@ -2484,6 +2489,146 @@ function handlePendingPlay() {
   document.querySelector('[data-tab="games-tab"]').click();
   showGame("g-quiz");
   joinQuiz(code).catch(function(err) { console.error(err); el("quiz-body").textContent = "Could not open that game."; });
+}
+
+// ==========================================
+// HANGMAN (live, uses the same "rooms" collection as the quiz)
+// ==========================================
+var hangUnsub = null;
+
+function hangError(err) {
+  console.error(err);
+  el("hang-body").textContent = "Could not connect. Check your internet and try again.";
+}
+
+function hangButton(text, className, onClick) {
+  const b = mk("button", className, text);
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+async function hangHome() {
+  stopRoom();
+  const body = el("hang-body");
+  body.innerHTML = "";
+  body.appendChild(hangButton("Start a new game", "primary-btn", async function() {
+    const code = Math.random().toString(36).slice(2, 7).toUpperCase();
+    try {
+      await setDoc(doc(db, "rooms", code), { game: "hangman", host: me(), guest: "", players: [me()],
+        setter: me(), word: "", guessed: "", hostWins: 0, guestWins: 0, createdAt: Date.now() });
+      watchHang(code);
+    } catch (err) { hangError(err); }
+  }));
+  const input = mk("input");
+  input.placeholder = "Game code";
+  input.maxLength = 8;
+  body.appendChild(input);
+  body.appendChild(hangButton("Join with a code", "secondary-btn", function() {
+    const code = input.value.trim().toUpperCase();
+    if (code) joinHang(code).catch(hangError);
+  }));
+  try {
+    const snap = await getDocs(query(collection(db, "rooms"), where("players", "array-contains", me())));
+    const games = [];
+    snap.forEach(function(d) { if (d.data().game === "hangman") games.push({ code: d.id, at: d.data().createdAt }); });
+    games.sort(function(a, b) { return b.at - a.at; });
+    if (games.length && !hangUnsub) body.appendChild(mk("h3", "", "Our games"));
+    if (!hangUnsub) games.slice(0, 3).forEach(function(g) {
+      body.appendChild(hangButton("Continue " + g.code, "secondary-btn", function() { watchHang(g.code); }));
+    });
+  } catch (err) { console.error(err); }
+}
+
+async function joinHang(code) {
+  const ref = doc(db, "rooms", code);
+  const snap = await getDoc(ref);
+  const r = snap.exists() ? snap.data() : null;
+  if (!r || r.game !== "hangman") { el("hang-body").appendChild(mk("p", "error-text", "That game was not found 😢")); return; }
+  if (r.host !== me() && !r.guest) await updateDoc(ref, { guest: me(), players: [r.host, me()] });
+  watchHang(code);
+}
+
+function watchHang(code) {
+  stopRoom();
+  hangUnsub = onSnapshot(doc(db, "rooms", code), function(snap) {
+    if (snap.exists()) renderHang(code, snap.data());
+  }, hangError);
+}
+
+function renderHang(code, r) {
+  const body = el("hang-body");
+  const typed = body.querySelector("#hang-word");
+  const draft = typed ? typed.value : "";
+  body.innerHTML = "";
+  const ref = doc(db, "rooms", code);
+  const iSet = r.setter === me();
+  const mine = r.host === me() ? r.hostWins : r.guestWins;
+  const theirs = r.host === me() ? r.guestWins : r.hostWins;
+  body.appendChild(mk("p", "status-text", "Code " + code + " · You " + mine + " : " + theirs + " Your love"));
+  if (!r.guest) {
+    body.appendChild(mk("p", "", "Waiting for your love to join with the code " + code + "."));
+    body.appendChild(hangButton("Copy invite link", "secondary-btn", function() {
+      const b = this;
+      navigator.clipboard.writeText(inviteLink(code)).then(function() { b.textContent = "Copied!"; }, function() { b.textContent = inviteLink(code); });
+    }));
+  }
+
+  if (!r.word) {
+    if (!iSet) { body.appendChild(mk("p", "", "Your love is choosing a secret word…")); return; }
+    const input = mk("input");
+    input.id = "hang-word";
+    input.placeholder = "Secret word or short phrase";
+    input.maxLength = 20;
+    input.autocomplete = "off";
+    input.value = draft;
+    const note = mk("p", "error-text", "");
+    body.appendChild(input);
+    body.appendChild(hangButton("Set the word", "primary-btn", function() {
+      const word = input.value.trim().replace(/ +/g, " ").toUpperCase();
+      if (!/^[A-Z][A-Z ]*[A-Z]$/.test(word)) { note.textContent = "Use 2 or more letters, A to Z only."; return; }
+      updateDoc(ref, { word: word, guessed: "" }).catch(hangError);
+    }));
+    body.appendChild(note);
+    return;
+  }
+
+  const wrong = r.guessed.split("").filter(function(l) { return r.word.indexOf(l) < 0; });
+  const won = r.word.split("").every(function(l) { return l === " " || r.guessed.indexOf(l) >= 0; });
+  const lost = wrong.length >= 6;
+  const over = won || lost;
+  body.appendChild(mk("p", "hang-lives", "❤️".repeat(Math.max(0, 6 - wrong.length)) + "🤍".repeat(Math.min(6, wrong.length))));
+  const word = mk("div", "hang-word");
+  r.word.split(" ").forEach(function(part) {
+    const group = mk("span", "hang-part");
+    part.split("").forEach(function(l) { group.appendChild(mk("b", "", over || iSet || r.guessed.indexOf(l) >= 0 ? l : "")); });
+    word.appendChild(group);
+  });
+  body.appendChild(word);
+  if (wrong.length) body.appendChild(mk("p", "status-text", "Wrong: " + wrong.join(" ")));
+
+  if (over) {
+    body.appendChild(mk("h3", "", won ? (iSet ? "Your love got it! 🎉" : "You got it! 🎉") : (iSet ? "Your love ran out of hearts 💔" : "Out of hearts 💔")));
+    // Only the guesser starts the next round, so a win is counted once
+    if (iSet) { body.appendChild(mk("p", "", "Waiting for the next round…")); return; }
+    body.appendChild(hangButton("Next round: my turn to choose", "primary-btn", function() {
+      const next = { setter: me(), word: "", guessed: "" };
+      const key = r.host === me() ? "hostWins" : "guestWins";
+      if (won) next[key] = r[key] + 1;
+      updateDoc(ref, next).catch(hangError);
+    }));
+    return;
+  }
+  if (iSet) { body.appendChild(mk("p", "", "Watch your love guess…")); return; }
+  const keys = mk("div", "hang-keys");
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function(l) {
+    const key = hangButton(l, "secondary-btn", function() {
+      keys.querySelectorAll("button").forEach(function(b) { b.disabled = true; });
+      updateDoc(ref, { guessed: r.guessed + l }).catch(hangError);
+    });
+    key.disabled = r.guessed.indexOf(l) >= 0;
+    keys.appendChild(key);
+  });
+  body.appendChild(keys);
 }
 
 // Apply today's theme right away, and again when the date changes

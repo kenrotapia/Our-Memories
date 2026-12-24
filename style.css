@@ -727,3 +727,16 @@ button:active:not(.cover):not(.falling-heart) { transform: scale(0.95); }
 .help-btn { margin-left: 8px; }
 .heart-box { height: 320px; }
 .round-over { margin-top: 140px; color: #3b2a25; font-weight: 700; }
+
+/* Hangman */
+#hang-body input { display: block; width: 100%; max-width: 320px; margin: 12px auto 8px; text-align: center; }
+.hang-lives { font-size: 1.3rem; }
+.hang-word { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; margin: 14px 0; }
+.hang-part { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.hang-part b { width: 22px; height: 32px; border-bottom: 3px solid var(--gold); font-size: 1.3rem; }
+.hang-keys { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-width: 360px; margin: 12px auto 0; }
+.hang-keys button { padding: 10px 0; }
+.hang-keys button:disabled { opacity: 0.3; }
+/* Keep floating buttons off the letter keys */
+body:has(#games-tab:not(.hidden) #g-hang:not(.hidden)) #mini-tree { display: none !important; }
+#g-hang { padding-bottom: 110px; }
