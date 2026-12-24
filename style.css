@@ -738,5 +738,14 @@ button:active:not(.cover):not(.falling-heart) { transform: scale(0.95); }
 .hang-keys button { padding: 10px 0; }
 .hang-keys button:disabled { opacity: 0.3; }
 /* Keep floating buttons off the letter keys */
-body:has(#games-tab:not(.hidden) #g-hang:not(.hidden)) #mini-tree { display: none !important; }
-#g-hang { padding-bottom: 110px; }
+body:has(#games-tab:not(.hidden) #g-hang:not(.hidden)) #mini-tree, body:has(#games-tab:not(.hidden) #g-draw:not(.hidden)) #mini-tree { display: none !important; }
+#g-hang, #g-draw { padding-bottom: 110px; }
+
+/* Draw and guess */
+#draw-body .draw-input { display: block; width: 100%; max-width: 320px; margin: 12px auto 8px; text-align: center; }
+.draw-word { font-size: 1.3rem; font-weight: 800; margin: 8px 0; }
+.draw-canvas { width: 100%; max-width: 360px; aspect-ratio: 1; background: #fff; border-radius: 14px; touch-action: none; display: block; margin: 0 auto 10px; }
+.draw-tools { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-bottom: 10px; }
+.draw-dot { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
+.draw-tools .picked { outline: 3px solid var(--gold); }
+.draw-guesses p { margin: 4px 0; }

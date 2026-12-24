@@ -1989,7 +1989,7 @@ el("lite-btn").addEventListener("click", function() {
 // ==========================================
 // 21. GAMES PAGE
 // ==========================================
-const GAME_PANELS = ["games-hub", "g-memory", "g-quiz", "g-which", "g-wyr", "g-howto", "g-hearts", "g-hang"];
+const GAME_PANELS = ["games-hub", "g-memory", "g-quiz", "g-which", "g-wyr", "g-howto", "g-hearts", "g-hang", "g-draw"];
 function mk(tag, className, text) {
   const n = document.createElement(tag);
   if (className) n.className = className;
@@ -2007,6 +2007,7 @@ const HOW_TO = {
   "g-hearts": ["Catch the hearts", "1 player · 30 seconds", ["Hearts fall from the top.", "Tap them before they reach the bottom.", "Gold hearts count double.", "Your best score is saved on this phone."]],
   "g-memory": ["Memory flip", "1 player · levels", ["Flip two cards to find matching photos.", "Fewer moves means a better score.", "Each level adds more pairs."]],
   "g-quiz": ["How well do we know us", "2 players", ["Start a game and send the invite link, or join with a code.", "Each of you writes 3 questions about yourself.", "Answer each other's within 20 seconds.", "See how well you know each other."]],
+  "g-draw": ["Draw and guess", "2 players · 5 rounds", ["Start a game and give your love the code.", "One of you draws a secret word. No letters or numbers!", "The other watches live and guesses in 60 seconds.", "A faster guess scores more, then you swap.", "Save a favourite drawing to the album."]],
   "g-hang": ["Hangman", "2 players", ["Start a game and give your love the code.", "One of you types a secret word.", "The other guesses letters, with 6 wrong guesses allowed.", "Then you swap."]],
   "g-which": ["Which memory?", "1 player · 5 rounds", ["A caption from the album is shown.", "Pick the matching photo out of four.", "It needs photos with captions."]],
   "g-wyr": ["Would you rather", "1 player · 10 questions", ["Pick A or B for each question.", "When you have both played, see how many matched."]]
@@ -2033,6 +2034,7 @@ function startGame(id) {
   if (id === "g-memory") setupMemoryGame();
   if (id === "g-quiz") quizHome();
   if (id === "g-hang") hangHome();
+  if (id === "g-draw") drawHome();
   if (id === "g-which") startWhich();
   if (id === "g-wyr") startWyr();
 }
@@ -2093,7 +2095,7 @@ document.querySelectorAll("[data-back]").forEach(function(b) {
   b.addEventListener("click", function() { stopRoom(); showGame("games-hub"); });
 });
 document.querySelector('[data-tab="games-tab"]').addEventListener("click", function() {
-  if (!quizUnsub && !hangUnsub) showGame("games-hub");
+  if (!quizUnsub && !hangUnsub && !drawUnsub) showGame("games-hub");
 });
 
 // ---------- Memory game levels ----------
@@ -2245,6 +2247,8 @@ var pendingPlay = (new URLSearchParams(location.search).get("play") || "").toUpp
 if (new URLSearchParams(location.search).has("play")) history.replaceState(null, "", location.pathname);
 
 function stopRoom() {
+  if (drawUnsub) { drawUnsub(); drawUnsub = null; }
+  clearInterval(drawClock);
   if (hangUnsub) { hangUnsub(); hangUnsub = null; }
   if (quizUnsub) quizUnsub();
   quizUnsub = null; quizCode = ""; quizRoom = null; quizKey = ""; quizAdvancing = -1;
@@ -2308,6 +2312,7 @@ async function joinQuiz(code) {
   const body = el("quiz-body");
   if (!snap.exists()) { body.textContent = "That game was not found 😢"; return; }
   const r = snap.data();
+  if (r.game === "draw") { showGame("g-draw"); return joinDraw(code); }
   if (r.game === "hangman") { showGame("g-hang"); return joinHang(code); }
   if (r.host !== me()) {
     if (r.guest && r.guest !== me()) { body.textContent = "This game already has two players."; return; }
@@ -2629,6 +2634,299 @@ function renderHang(code, r) {
     keys.appendChild(key);
   });
   body.appendChild(keys);
+}
+
+// ==========================================
+// DRAW AND GUESS (live, uses the "rooms" collection)
+// ==========================================
+var drawUnsub = null;
+var drawClock = null;
+const DRAW_WORDS = ("umbrella,heart,cake,ring,balloon,cat,dog,fish,flower,sun,moon,star,rainbow,house,tree,car,bicycle,airplane," +
+  "boat,book,phone,camera,guitar,pizza,ice cream,coffee,banana,apple,mango,candle,gift,snowman,christmas tree,glasses," +
+  "shoe,hat,clock,key,crown,butterfly,bee,turtle,penguin,cupcake,kite,beach,mountain,bed,teddy bear,love letter").split(",");
+const DRAW_COLORS = ["#3b2a25", "#c1121f", "#2b6cb0", "#2f855a"];
+const DRAW_SECONDS = 60;
+const drawSeen = {}; // when this phone first saw each round start
+let drawColor = DRAW_COLORS[0];
+let drawView = "";
+let drawRoom = null;
+
+function newWord(old) {
+  let w = old;
+  while (w === old) w = DRAW_WORDS[Math.floor(Math.random() * DRAW_WORDS.length)];
+  return w;
+}
+
+function drawError(err) {
+  console.error(err);
+  el("draw-body").textContent = "Could not connect. Check your internet and try again.";
+}
+
+async function drawHome() {
+  stopRoom();
+  drawView = "";
+  const body = el("draw-body");
+  body.innerHTML = "";
+  body.appendChild(hangButton("Start a new game", "primary-btn", async function() {
+    const code = Math.random().toString(36).slice(2, 7).toUpperCase();
+    try {
+      await setDoc(doc(db, "rooms", code), Object.assign({ game: "draw", host: me(), guest: "", players: [me()],
+        hostScore: 0, guestScore: 0, createdAt: Date.now() }, roundFields(1, me(), "")));
+      watchDraw(code);
+    } catch (err) { drawError(err); }
+  }));
+  const input = mk("input", "draw-input");
+  input.placeholder = "Game code";
+  input.maxLength = 8;
+  body.appendChild(input);
+  body.appendChild(hangButton("Join with a code", "secondary-btn", function() {
+    const code = input.value.trim().toUpperCase();
+    if (code) joinDraw(code).catch(drawError);
+  }));
+}
+
+function roundFields(round, drawer, oldWord) {
+  return { round: round, drawer: drawer, word: newWord(oldWord), strokes: [], guesses: [], result: "", points: 0, startAt: 0 };
+}
+
+async function joinDraw(code) {
+  const ref = doc(db, "rooms", code);
+  const snap = await getDoc(ref);
+  const r = snap.exists() ? snap.data() : null;
+  if (!r || r.game !== "draw" || (r.host !== me() && r.guest && r.guest !== me())) {
+    el("draw-body").appendChild(mk("p", "error-text", "That game was not found or is full 😢"));
+    return;
+  }
+  if (r.host !== me() && !r.guest) await updateDoc(ref, { guest: me(), players: [r.host, me()] });
+  watchDraw(code);
+}
+
+function watchDraw(code) {
+  stopRoom();
+  drawView = "";
+  drawUnsub = onSnapshot(doc(db, "rooms", code), function(snap) {
+    if (!snap.exists()) return;
+    drawRoom = snap.data();
+    // Only rebuild the screen when the stage changes, so typing and drawing are not interrupted
+    const view = [drawRoom.round, drawRoom.drawer, !!drawRoom.guest, drawRoom.startAt, drawRoom.result].join("|");
+    if (view !== drawView) { drawView = view; buildDraw(code); }
+    updateDraw();
+  }, drawError);
+}
+
+function paint(canvas, strokes) {
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, 600, 600);
+  g.lineCap = g.lineJoin = "round";
+  strokes.forEach(function(stroke) {
+    const parts = stroke.split("|");
+    g.strokeStyle = parts[0];
+    g.lineWidth = parts[0] === "#ffffff" ? 40 : 8;
+    g.beginPath();
+    parts[1].split(" ").forEach(function(pair, i) {
+      const p = pair.split(",");
+      if (i === 0) g.moveTo(+p[0], +p[1]);
+      g.lineTo(+p[0], +p[1]);
+    });
+    g.stroke();
+  });
+}
+
+function enableDrawing(canvas, ref) {
+  let points = null;
+  function at(e) {
+    const box = canvas.getBoundingClientRect();
+    return Math.round((e.clientX - box.left) / box.width * 600) + "," + Math.round((e.clientY - box.top) / box.height * 600);
+  }
+  canvas.addEventListener("pointerdown", function(e) {
+    if (!drawRoom.startAt || drawRoom.strokes.length >= 200) return;
+    canvas.setPointerCapture(e.pointerId);
+    points = [at(e)];
+  });
+  canvas.addEventListener("pointermove", function(e) {
+    if (!points || points.length >= 300) return;
+    points.push(at(e));
+    paint(canvas, drawRoom.strokes.concat(drawColor + "|" + points.join(" ")));
+  });
+  // One write per finished line keeps the free Firebase limits safe
+  function end() {
+    if (!points) return;
+    const strokes = drawRoom.strokes.concat(drawColor + "|" + points.join(" "));
+    points = null;
+    drawRoom.strokes = strokes;
+    updateDoc(ref, { strokes: strokes }).catch(console.error);
+  }
+  canvas.addEventListener("pointerup", end);
+  canvas.addEventListener("pointercancel", end);
+}
+
+// Ends the round once and adds the points
+function finishRound(ref, won, left) {
+  const r = drawRoom;
+  if (r.result) return;
+  const points = won ? Math.max(1, Math.ceil(left / 6)) : 0;
+  const change = { result: won ? "won" : "lost", points: points };
+  if (won) {
+    const guesserKey = r.drawer === r.host ? "guestScore" : "hostScore";
+    const drawerKey = r.drawer === r.host ? "hostScore" : "guestScore";
+    change[guesserKey] = r[guesserKey] + points;
+    change[drawerKey] = r[drawerKey] + 5;
+  }
+  r.result = change.result;
+  updateDoc(ref, change).catch(console.error);
+}
+
+function secondsLeft() {
+  const key = drawRoom.startAt;
+  if (!drawSeen[key]) drawSeen[key] = Date.now();
+  return Math.max(0, DRAW_SECONDS - Math.floor((Date.now() - drawSeen[key]) / 1000));
+}
+
+function isClose(a, b) {
+  let row = Array.from({ length: b.length + 1 }, function(_, i) { return i; });
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length] <= 2;
+}
+
+function buildDraw(code) {
+  clearInterval(drawClock);
+  const r = drawRoom, ref = doc(db, "rooms", code), body = el("draw-body");
+  const iDraw = r.drawer === me(), isHost = r.host === me();
+  body.innerHTML = "";
+  body.appendChild(mk("p", "status-text", "Code " + code + " · Round " + r.round + " of 5 · You " +
+    (isHost ? r.hostScore : r.guestScore) + " : " + (isHost ? r.guestScore : r.hostScore) + " Your love"));
+  if (!r.guest) { body.appendChild(mk("p", "", "Waiting for your love to join with the code " + code + ".")); return; }
+
+  const top = mk("p", "draw-word", "");
+  top.id = "draw-word";
+  body.appendChild(top);
+  const canvas = mk("canvas", "draw-canvas");
+  canvas.id = "draw-canvas";
+  canvas.width = canvas.height = 600;
+  body.appendChild(canvas);
+
+  if (r.result) {
+    top.textContent = (r.result === "won" ? "Guessed! +" + r.points + " · " : "Time’s up · ") + r.word.toUpperCase();
+    paint(canvas, r.strokes);
+    const save = hangButton("Save this drawing to our album", "secondary-btn", function() { saveDrawing(canvas, r.word, save); });
+    body.appendChild(save);
+    // The next drawer starts the next round
+    if (r.round < 5) {
+      if (iDraw) body.appendChild(mk("p", "", "Waiting for your love to start the next round…"));
+      else body.appendChild(hangButton("Next round: I draw", "primary-btn", function() {
+        updateDoc(ref, roundFields(r.round + 1, me(), r.word)).catch(drawError);
+      }));
+    } else {
+      body.appendChild(mk("h3", "", "Game over 💞"));
+      body.appendChild(hangButton("Play again", "primary-btn", function() {
+        updateDoc(ref, Object.assign({ hostScore: 0, guestScore: 0 }, roundFields(1, me(), r.word))).catch(drawError);
+      }));
+    }
+    return;
+  }
+
+  if (iDraw) {
+    enableDrawing(canvas, ref);
+    const tools = mk("div", "draw-tools");
+    DRAW_COLORS.concat("#ffffff").forEach(function(color) {
+      const erase = color === "#ffffff";
+      const b = hangButton(erase ? "Erase" : "", erase ? "secondary-btn" : "draw-dot", function() {
+        drawColor = color;
+        tools.querySelectorAll("button").forEach(function(x) { x.classList.toggle("picked", x === b); });
+      });
+      if (!erase) { b.style.background = color; b.setAttribute("aria-label", "Pen colour"); }
+      b.classList.toggle("picked", color === drawColor);
+      tools.appendChild(b);
+    });
+    tools.appendChild(hangButton("Undo", "secondary-btn", function() {
+      updateDoc(ref, { strokes: drawRoom.strokes.slice(0, -1) }).catch(console.error);
+    }));
+    body.appendChild(tools);
+    if (!r.startAt) body.appendChild(hangButton("Start the 60 seconds", "primary-btn", function() {
+      updateDoc(ref, { startAt: Date.now() }).catch(drawError);
+    }));
+    body.appendChild(hangButton("Give me another word", "secondary-btn", function() {
+      updateDoc(ref, { word: newWord(drawRoom.word), strokes: [], guesses: [] }).catch(drawError);
+    }));
+  } else {
+    const input = mk("input", "draw-input");
+    input.placeholder = "Your guess";
+    input.maxLength = 30;
+    function send() {
+      const guess = input.value.trim().toLowerCase();
+      if (!guess || !drawRoom.startAt || drawRoom.result) return;
+      input.value = "";
+      const right = guess === drawRoom.word;
+      drawRoom.guesses = drawRoom.guesses.concat((right ? "yes" : isClose(guess, drawRoom.word) ? "close" : "no") + "|" + guess);
+      updateDoc(ref, { guesses: drawRoom.guesses }).catch(console.error);
+      if (right) finishRound(ref, true, secondsLeft());
+    }
+    input.addEventListener("keydown", function(e) { if (e.key === "Enter") send(); });
+    body.appendChild(input);
+    body.appendChild(hangButton("Send guess", "primary-btn", send));
+  }
+  const list = mk("div", "draw-guesses");
+  list.id = "draw-guesses";
+  body.appendChild(list);
+  const time = mk("p", "status-text", "");
+  time.id = "draw-time";
+  body.appendChild(time);
+  if (r.startAt) drawClock = setInterval(function() {
+    updateDraw();
+    // The guesser ends the round; the drawer is the backup if the guesser left
+    const left = secondsLeft();
+    if (left === 0 && (!iDraw || Date.now() - drawSeen[r.startAt] > (DRAW_SECONDS + 5) * 1000)) finishRound(ref, false, 0);
+  }, 500);
+}
+
+function updateDraw() {
+  const r = drawRoom, canvas = el("draw-canvas");
+  if (!canvas || r.result) return;
+  const iDraw = r.drawer === me();
+  paint(canvas, r.strokes);
+  const left = r.startAt ? secondsLeft() : DRAW_SECONDS;
+  el("draw-word").textContent = iDraw ? "Draw: " + r.word.toUpperCase()
+    : !r.startAt ? "Your love is getting ready…"
+    : r.word.split("").map(function(l, i) { return l === " " ? "\u00a0\u00a0" : (i === 0 && left <= 20 ? l.toUpperCase() : "_"); }).join(" ");
+  if (el("draw-time")) el("draw-time").textContent = "Time left: " + left + " s";
+  const list = el("draw-guesses");
+  if (list) {
+    list.innerHTML = "";
+    r.guesses.slice(-3).forEach(function(g) {
+      const parts = g.split("|");
+      list.appendChild(mk("p", "", parts[1] + " · " + parts[0]));
+    });
+  }
+}
+
+function saveDrawing(canvas, word, button) {
+  button.disabled = true;
+  button.textContent = "Saving…";
+  canvas.toBlob(async function(blob) {
+    try {
+      const form = new FormData();
+      form.append("file", blob, "drawing.png");
+      form.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+      const res = await fetch("https://api.cloudinary.com/v1_1/" + CLOUDINARY_CLOUD_NAME + "/auto/upload", { method: "POST", body: form });
+      const data = await res.json();
+      if (!data.secure_url) throw new Error("Upload rejected");
+      const now = new Date();
+      const date = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+      await addDoc(collection(db, "memories"), { url: data.secure_url, type: "image", addedBy: me(),
+        date: date, occasion: "Our drawings", caption: word, isHighlight: false });
+      button.textContent = "Saved to our album ❤️";
+      loadMemories().catch(console.error);
+    } catch (err) {
+      console.error(err);
+      button.disabled = false;
+      button.textContent = "Could not save. Try again";
+    }
+  }, "image/png");
 }
 
 // Apply today's theme right away, and again when the date changes
