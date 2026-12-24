@@ -749,3 +749,9 @@ body:has(#games-tab:not(.hidden) #g-hang:not(.hidden)) #mini-tree, body:has(#gam
 .draw-dot { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; cursor: pointer; }
 .draw-tools .picked { outline: 3px solid var(--gold); }
 .draw-guesses p { margin: 4px 0; }
+
+/* Long notes */
+#love-letter-text, .note-card > p { white-space: pre-line; overflow-wrap: anywhere; }
+.short { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.see-more { background: none; border: 0; color: var(--gold); font-family: inherit; font-weight: 700; padding: 8px; cursor: pointer; }
+#gallery-tab > .container { padding-left: 0; padding-right: 0; }

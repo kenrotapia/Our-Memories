@@ -10,7 +10,7 @@
   <link rel="icon" href="icon-192.png" />
   <script>try { document.documentElement.setAttribute("data-mode", localStorage.getItem("mode") || "dark"); } catch (e) {}</script>
   <meta name="theme-color" content="#0b1a12" />
-  <link rel="stylesheet" href="style.css?v=26" />
+  <link rel="stylesheet" href="style.css?v=27" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -108,28 +108,6 @@
       <div id="bday-card" class="glass-card countdown-card hidden" style="flex-direction:column;align-items:stretch;gap:0;text-align:center"></div>
     </section>
 
-    <!-- Love Letter Box -->
-    <div id="sticker-strip" class="container sticker-strip"></div>
-    <div class="container sticker-area">
-      <p id="sticker-hint"></p>
-      <p id="sticker-message" class="glass-card hidden" aria-live="polite"></p>
-    </div>
-
-    <section class="container">
-      <div class="glass-card love-letter-card">
-        <h2 class="script-font">A Note For You ❤️</h2>
-        <p id="love-letter-text">Loading our message...</p>
-      </div>
-    </section>
-
-    <section class="container">
-      <div class="glass-card countdown-card">
-        <p id="countdown-text"></p>
-        <p id="reason-text" class="reason-text"></p>
-        <button id="surprise-btn" class="secondary-btn">🎲 Surprise memory</button>
-      </div>
-    </section>
-
     <!-- TAB 1: Main Chronological Photo & Video Album -->
     <main id="gallery-tab" class="container tab-content active">
       <div id="onthisday" class="glass-card onthisday hidden">
@@ -155,6 +133,28 @@
       <div id="album-grid" class="album-grid book-mode">
         <p class="empty-msg">No memories uploaded yet. </p>
       </div>
+    <!-- Love Letter Box -->
+    <div id="sticker-strip" class="container sticker-strip"></div>
+    <div class="container sticker-area">
+      <p id="sticker-hint"></p>
+      <p id="sticker-message" class="glass-card hidden" aria-live="polite"></p>
+    </div>
+
+    <section class="container">
+      <div class="glass-card love-letter-card">
+        <h2 class="script-font">A Note For You ❤️</h2>
+        <p id="love-letter-text">Loading our message...</p>
+      </div>
+    </section>
+
+    <section class="container">
+      <div class="glass-card countdown-card">
+        <p id="countdown-text"></p>
+        <p id="reason-text" class="reason-text"></p>
+        <button id="surprise-btn" class="secondary-btn">🎲 Surprise memory</button>
+      </div>
+    </section>
+
     </main>
 
     <!-- TAB 2: Best Moments Slideshow (Photos & Videos) -->
@@ -518,6 +518,6 @@
 
   <script src="appback.js?v=2" defer></script>
   <script src="offline.js?v=2"></script>
-  <script type="module" src="script.js?v=29"></script>
+  <script type="module" src="script.js?v=30"></script>
 </body>
 </html>

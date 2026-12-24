@@ -2929,6 +2929,27 @@ function saveDrawing(canvas, word, button) {
   }, "image/png");
 }
 
+// Long notes are shortened, with a See more button
+function shorten(text) {
+  const next = text.nextElementSibling;
+  if (next && next.classList.contains("see-more")) next.remove();
+  text.classList.remove("short");
+  if (text.textContent.length <= 160 && text.textContent.split("\n").length <= 4) return;
+  text.classList.add("short");
+  const more = mk("button", "see-more", "See more");
+  more.type = "button";
+  more.addEventListener("click", function() {
+    more.textContent = text.classList.toggle("short") ? "See more" : "See less";
+  });
+  text.after(more);
+}
+new MutationObserver(function() { shorten(el("love-letter-text")); })
+  .observe(el("love-letter-text"), { childList: true });
+new MutationObserver(function() {
+  el("notes-list").querySelectorAll(".note-card > p").forEach(shorten);
+}).observe(el("notes-list"), { childList: true });
+shorten(el("love-letter-text"));
+
 // Apply today's theme right away, and again when the date changes
 showTheme("");
 setInterval(function() {
