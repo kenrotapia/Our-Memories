@@ -689,7 +689,7 @@ html[data-mode="light"] :is(#lightbox, #recap, #tree-screen) .secondary-btn { ba
 .load-track { height: 10px; border-radius: 8px; background: #f0d9c6; margin: 14px 0 8px; overflow: hidden; }
 #load-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.4s; }
 .load-row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; margin-bottom: 12px; }
-#heart-area { position: relative; height: 220px; overflow: hidden; border-radius: 14px; background: #ffe3ea; border: 1px solid #f5b8c6; margin: 8px 0 10px; touch-action: none; }
+#heart-area, .heart-box { position: relative; height: 220px; overflow: hidden; border-radius: 14px; background: #ffe3ea; border: 1px solid #f5b8c6; margin: 8px 0 10px; touch-action: none; }
 .falling-heart { position: absolute; top: -44px; width: 44px; height: 44px; font-size: 1.8rem; border: none; background: none; cursor: pointer; animation: heartfall 3s linear forwards; }
 @keyframes heartfall { to { top: 100%; } }
 
@@ -710,3 +710,20 @@ button:active:not(.cover):not(.falling-heart) { transform: scale(0.95); }
 #book-cover { transition: background-color 1s ease; }
 #book-cover.leaving { background-color: rgba(0, 0, 0, 0); pointer-events: none; }
 .overlay-screen { animation-duration: 0.6s; }
+
+/* Games menu and how-to */
+.group-label { display: flex; justify-content: space-between; gap: 8px; border-radius: 12px; padding: 10px 14px; margin: 16px auto 0; max-width: 420px; font-weight: 700; font-size: 0.85rem; }
+.group-label.offline { background: #e3f4e8; color: #1f5c35; }
+.group-label.online { background: #e3eefc; color: #1d3f73; }
+.group-sub { margin: 14px 0 0; font-size: 0.85rem; text-transform: uppercase; color: var(--gold); }
+.group-hint { font-size: 0.8rem; color: var(--text-muted); }
+.menu-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-main); font-family: inherit; cursor: pointer; }
+.menu-card small { display: block; color: var(--text-muted); }
+.menu-card em { font-style: normal; font-size: 0.75rem; border: 1px solid var(--card-border); border-radius: 12px; padding: 4px 10px; white-space: nowrap; }
+.howto-steps { text-align: left; max-width: 420px; margin: 12px auto; padding-left: 22px; }
+.howto-steps li { margin-bottom: 8px; }
+.howto-skip { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.85rem; }
+.howto-skip input { width: auto; margin: 0; }
+.help-btn { margin-left: 8px; }
+.heart-box { height: 320px; }
+.round-over { margin-top: 140px; color: #3b2a25; font-weight: 700; }

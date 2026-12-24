@@ -10,7 +10,7 @@
   <link rel="icon" href="icon-192.png" />
   <script>try { document.documentElement.setAttribute("data-mode", localStorage.getItem("mode") || "dark"); } catch (e) {}</script>
   <meta name="theme-color" content="#0b1a12" />
-  <link rel="stylesheet" href="style.css?v=23" />
+  <link rel="stylesheet" href="style.css?v=24" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -176,11 +176,42 @@
     <section id="games-tab" class="container tab-content hidden">
       <div id="games-hub" class="glass-card fun-card">
         <h2 class="script-font">Games 🎮</h2>
+        <div class="group-label offline">OFFLINE GAMES<span>Work with no signal</span></div>
         <div class="game-menu">
-          <button class="primary-btn" data-game="g-memory">🧩 Memory Game</button>
-          <button class="primary-btn" data-game="g-quiz">💞 How well do we know us?</button>
-          <button class="primary-btn" data-game="g-which">🧐 Which memory?</button>
-          <button class="primary-btn" data-game="g-wyr">🤔 Would you rather?</button>
+        <button class="menu-card" data-game="g-hearts"><span><strong>Catch the hearts</strong><small>Tap the falling hearts</small></span><em>1 player</em></button>
+        <button class="menu-card" data-game="g-memory"><span><strong>Memory flip</strong><small>Match the photo pairs</small></span><em>1 player</em></button>
+        </div>
+        <div class="group-label online">ONLINE GAMES<span>Need internet</span></div>
+        <h3 class="group-sub">Needs both of us</h3>
+        <p class="group-hint">Open a game, send the invite link, and wait for the other to join.</p>
+        <div class="game-menu">
+        <button class="menu-card" data-game="g-quiz"><span><strong>How well do we know us</strong><small>Questions about each other</small></span><em>Invite</em></button>
+        </div>
+        <h3 class="group-sub">On your own</h3>
+        <div class="game-menu">
+        <button class="menu-card" data-game="g-which"><span><strong>Which memory?</strong><small>Match the caption to the photo</small></span><em>1 player</em></button>
+        <button class="menu-card" data-game="g-wyr"><span><strong>Would you rather</strong><small>Pick A or B</small></span><em>1 player</em></button>
+        </div>
+      </div>
+
+      <div id="g-howto" class="hidden">
+        <button class="secondary-btn" data-back>❮ Games</button>
+        <div class="glass-card fun-card">
+          <h2 class="script-font" id="howto-title"></h2>
+          <p id="howto-info" class="status-text"></p>
+          <ol id="howto-steps" class="howto-steps"></ol>
+          <button id="howto-start" class="primary-btn">Start</button>
+          <label class="howto-skip"><input type="checkbox" id="howto-skip" /> Skip this next time</label>
+        </div>
+      </div>
+
+      <div id="g-hearts" class="hidden">
+        <button class="secondary-btn" data-back>❮ Games</button>
+        <div class="glass-card fun-card">
+          <h2 class="script-font">Catch the hearts 💗</h2>
+          <p class="status-text">Time <b id="round-time">30</b> · Score <b id="round-score">0</b> · Best <b id="round-best">0</b></p>
+          <div id="round-area" class="heart-box"></div>
+          <button id="round-start" class="primary-btn">Play again</button>
         </div>
       </div>
 
@@ -468,6 +499,6 @@
   </div>
 
   <script src="appback.js?v=2" defer></script>
-  <script type="module" src="script.js?v=26"></script>
+  <script type="module" src="script.js?v=27"></script>
 </body>
 </html>

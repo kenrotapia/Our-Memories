@@ -1989,7 +1989,7 @@ el("lite-btn").addEventListener("click", function() {
 // ==========================================
 // 21. GAMES PAGE
 // ==========================================
-const GAME_PANELS = ["games-hub", "g-memory", "g-quiz", "g-which", "g-wyr"];
+const GAME_PANELS = ["games-hub", "g-memory", "g-quiz", "g-which", "g-wyr", "g-howto", "g-hearts"];
 function mk(tag, className, text) {
   const n = document.createElement(tag);
   if (className) n.className = className;
@@ -1997,19 +1997,96 @@ function mk(tag, className, text) {
   return n;
 }
 function showGame(id) {
+  stopRound();
   GAME_PANELS.forEach(function(p) { el(p).classList.toggle("hidden", p !== id); });
-  window.scrollTo(0, 0);
+  // Scroll straight to the games, below the countdown and note cards
+  requestAnimationFrame(function() { el("games-tab").scrollIntoView(); });
 }
+// ---------- How-to screens ----------
+const HOW_TO = {
+  "g-hearts": ["Catch the hearts", "1 player · 30 seconds", ["Hearts fall from the top.", "Tap them before they reach the bottom.", "Gold hearts count double.", "Your best score is saved on this phone."]],
+  "g-memory": ["Memory flip", "1 player · levels", ["Flip two cards to find matching photos.", "Fewer moves means a better score.", "Each level adds more pairs."]],
+  "g-quiz": ["How well do we know us", "2 players", ["Start a game and send the invite link, or join with a code.", "Each of you writes 3 questions about yourself.", "Answer each other's within 20 seconds.", "See how well you know each other."]],
+  "g-which": ["Which memory?", "1 player · 5 rounds", ["A caption from the album is shown.", "Pick the matching photo out of four.", "It needs photos with captions."]],
+  "g-wyr": ["Would you rather", "1 player · 10 questions", ["Pick A or B for each question.", "When you have both played, see how many matched."]]
+};
+let howtoGame = "";
+
+function skipsHowTo(id) {
+  try { return localStorage.getItem("skip-" + id) === "1"; } catch (e) { return false; }
+}
+
+function showHowTo(id) {
+  howtoGame = id;
+  el("howto-title").textContent = HOW_TO[id][0];
+  el("howto-info").textContent = HOW_TO[id][1];
+  el("howto-steps").innerHTML = "";
+  HOW_TO[id][2].forEach(function(step) { el("howto-steps").appendChild(mk("li", "", step)); });
+  el("howto-skip").checked = skipsHowTo(id);
+  showGame("g-howto");
+}
+
+function startGame(id) {
+  showGame(id);
+  if (id === "g-hearts") startRound();
+  if (id === "g-memory") setupMemoryGame();
+  if (id === "g-quiz") quizHome();
+  if (id === "g-which") startWhich();
+  if (id === "g-wyr") startWyr();
+}
+
 document.querySelectorAll("[data-game]").forEach(function(b) {
+  const id = b.dataset.game;
   b.addEventListener("click", function() {
-    const id = b.dataset.game;
-    showGame(id);
-    if (id === "g-memory") setupMemoryGame();
-    if (id === "g-quiz") quizHome();
-    if (id === "g-which") startWhich();
-    if (id === "g-wyr") startWyr();
+    if (skipsHowTo(id)) startGame(id);
+    else showHowTo(id);
   });
+  // A way back to the rules, even after skipping them
+  const help = mk("button", "secondary-btn help-btn", "❓ How to play");
+  help.addEventListener("click", function() { stopRoom(); showHowTo(id); });
+  el(id).querySelector("[data-back]").after(help);
 });
+el("howto-start").addEventListener("click", function() { startGame(howtoGame); });
+el("howto-skip").addEventListener("change", function() {
+  try { localStorage.setItem("skip-" + howtoGame, this.checked ? "1" : "0"); } catch (e) {}
+});
+
+// ---------- Catch the hearts (menu game) ----------
+var roundSpawner = null;
+var roundClock = null;
+
+function stopRound() {
+  clearInterval(roundSpawner);
+  clearInterval(roundClock);
+  el("round-area").innerHTML = "";
+}
+
+function startRound() {
+  stopRound();
+  let score = 0, left = 30;
+  el("round-score").textContent = score;
+  el("round-time").textContent = left;
+  el("round-best").textContent = heartBest();
+  el("round-start").classList.add("hidden");
+  roundSpawner = setInterval(function() {
+    spawnHeart(el("round-area"), function(points) {
+      score += points;
+      el("round-score").textContent = score;
+      saveHeartBest(score, "round-best");
+    });
+  }, 600);
+  roundClock = setInterval(function() {
+    left--;
+    el("round-time").textContent = left;
+    if (left > 0) return;
+    stopRound();
+    el("round-area").appendChild(mk("p", "round-over", "Time’s up! You caught " + score + " 💗"));
+    el("round-start").classList.remove("hidden");
+  }, 1000);
+}
+el("round-start").addEventListener("click", startRound);
+document.querySelectorAll(".tab-btn").forEach(function(b) { b.addEventListener("click", stopRound); });
+
 document.querySelectorAll("[data-back]").forEach(function(b) {
   b.addEventListener("click", function() { stopRoom(); showGame("games-hub"); });
 });
@@ -2432,6 +2509,28 @@ function heartBest() {
   try { return Number(localStorage.getItem("heartBest")) || 0; } catch (e) { return 0; }
 }
 
+function spawnHeart(area, onCatch) {
+  const gold = Math.random() < 0.12;
+  const heart = document.createElement("button");
+  heart.type = "button";
+  heart.className = "falling-heart";
+  heart.textContent = gold ? "💛" : "❤️";
+  heart.setAttribute("aria-label", "Catch heart");
+  heart.style.left = Math.random() * 82 + "%";
+  heart.addEventListener("pointerdown", function() {
+    heart.remove();
+    onCatch(gold ? 2 : 1);
+  });
+  heart.addEventListener("animationend", function() { heart.remove(); });
+  area.appendChild(heart);
+}
+
+function saveHeartBest(score, labelId) {
+  if (score <= heartBest()) return;
+  byId(labelId).textContent = score;
+  try { localStorage.setItem("heartBest", score); } catch (e) {}
+}
+
 function startHearts() {
   if (heartTimer) return;
   heartScore = 0;
@@ -2439,24 +2538,11 @@ function startHearts() {
   byId("heart-best").textContent = heartBest();
   byId("heart-game").classList.remove("hidden");
   heartTimer = setInterval(function() {
-    const gold = Math.random() < 0.12;
-    const heart = document.createElement("button");
-    heart.type = "button";
-    heart.className = "falling-heart";
-    heart.textContent = gold ? "💛" : "❤️";
-    heart.setAttribute("aria-label", "Catch heart");
-    heart.style.left = Math.random() * 82 + "%";
-    heart.addEventListener("pointerdown", function() {
-      heart.remove();
-      heartScore += gold ? 2 : 1;
+    spawnHeart(byId("heart-area"), function(points) {
+      heartScore += points;
       byId("heart-score").textContent = heartScore;
-      if (heartScore > heartBest()) {
-        byId("heart-best").textContent = heartScore;
-        try { localStorage.setItem("heartBest", heartScore); } catch (e) {}
-      }
+      saveHeartBest(heartScore, "heart-best");
     });
-    heart.addEventListener("animationend", function() { heart.remove(); });
-    byId("heart-area").appendChild(heart);
   }, 650);
 }
 
