@@ -10,7 +10,7 @@
   <link rel="icon" href="icon-192.png" />
   <script>try { document.documentElement.setAttribute("data-mode", localStorage.getItem("mode") || "dark"); } catch (e) {}</script>
   <meta name="theme-color" content="#0b1a12" />
-  <link rel="stylesheet" href="style.css?v=28" />
+  <link rel="stylesheet" href="style.css?v=30" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -103,6 +103,13 @@
       </div>
     </div>
 
+    <!-- Secret stickers: on top, above the countdown (only on the Our Album tab) -->
+    <div class="sticker-tray">
+      <p id="sticker-hint"></p>
+      <div id="sticker-strip" class="sticker-strip"></div>
+      <p id="sticker-message" class="hidden" aria-live="polite"></p>
+    </div>
+
     <!-- Countdown: first thing on the screen -->
     <section class="container">
       <div id="bday-card" class="glass-card countdown-card hidden" style="flex-direction:column;align-items:stretch;gap:0;text-align:center"></div>
@@ -133,12 +140,6 @@
       <div id="album-grid" class="album-grid book-mode">
         <p class="empty-msg">No memories uploaded yet. </p>
       </div>
-    <!-- Secret stickers: a small tray under the book -->
-    <div class="sticker-tray">
-      <p id="sticker-hint"></p>
-      <div id="sticker-strip" class="sticker-strip"></div>
-      <p id="sticker-message" class="hidden" aria-live="polite"></p>
-    </div>
 
     <section class="container">
       <div class="glass-card love-letter-card">
@@ -517,7 +518,9 @@
   </div>
 
   <script src="appback.js?v=2" defer></script>
-  <script src="offline.js?v=4"></script>
-  <script type="module" src="script.js?v=32"></script>
+  <script src="offline.js?v=5"></script>
+  <script src="xmas.js?v=1"></script>
+  <script src="save.js?v=1"></script>
+  <script type="module" src="script.js?v=35"></script>
 </body>
 </html>

@@ -262,13 +262,24 @@ function updateBirthdayCard() {
     if (first.kind === "anniversary" && years > 0) add(years + (years === 1 ? " year of us" : " years of us"));
   } else {
     const left = timeLeft(first, now);
+    const lastDay = first.days === 1;
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
     add({ birthday: "🎁 ", anniversary: "💍 ", valentine: "💘 ", christmas: "🎄 " }[first.kind] + labelOf(first) + " in");
-    add(String(left.n), "font-size:4.5rem;font-weight:800;line-height:1.1");
-    add(plural(left.n, left.unit) + ", " + dateOf(first));
+    if (lastDay) {
+      // On the last day: a live clock, HH:MM:SS until midnight
+      const clock = add("", "font-size:3.2rem;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:1px");
+      clock.dataset.clock = String(midnight);
+      add(dateOf(first), "font-size:.95rem");
+    } else {
+      add(String(left.n), "font-size:4.5rem;font-weight:800;line-height:1.1");
+      add(plural(left.n, left.unit) + ", " + dateOf(first));
+    }
     const track = add("", "height:8px;border-radius:8px;background:var(--card-border);margin:12px 0 0;overflow:hidden");
     const fill = document.createElement("div");
     fill.style.cssText = "height:100%;background:var(--gold);width:" + Math.round((first.from - left.days) / first.from * 100) + "%";
+    if (lastDay) { fill.dataset.fill = String(first.from); }
     track.appendChild(fill);
+    if (lastDay) tickClock();
   }
   list.slice(1).forEach(function(e) {
     const t = timeLeft(e, now);
@@ -276,7 +287,28 @@ function updateBirthdayCard() {
       "font-size:.9rem;margin-top:10px");
   });
 }
-// While something is less than a day away, keep the hours fresh
+function pad2(n) { return String(n).padStart(2, "0"); }
+// Runs every second while the card shows the last-day clock
+function tickClock() {
+  const clock = document.querySelector("#bday-card [data-clock]");
+  if (!clock) return;
+  const ms = Number(clock.dataset.clock) - Date.now();
+  if (ms <= 0) {
+    // Midnight: the day has arrived
+    shownDay = new Date().toDateString();
+    showTheme(lastCustomTitle);
+    return;
+  }
+  const total = Math.ceil(ms / 1000);
+  clock.textContent = pad2(Math.floor(total / 3600)) + ":" + pad2(Math.floor(total % 3600 / 60)) + ":" + pad2(total % 60);
+  const fill = document.querySelector("#bday-card [data-fill]");
+  if (fill) {
+    const from = Number(fill.dataset.fill);
+    fill.style.width = Math.round((from - ms / 86400000) / from * 100) + "%";
+  }
+}
+setInterval(tickClock, 1000);
+// While something is less than a day away, keep the other lines fresh
 setInterval(function() {
   if (comingEvents(new Date()).some(function(e) { return e.days === 1; })) updateBirthdayCard();
 }, 60000);
@@ -462,9 +494,9 @@ function populateOccasionFilter() {
 let currentBookPage = 1;
 let isBookMode = true;
 const wideScreen = window.matchMedia("(min-width: 650px)");
-let PHOTOS_PER_PAGE = wideScreen.matches ? 4 : 2; // computer: 4, phone: 2
+let PHOTOS_PER_PAGE = 4; // 2 photos on each page, 4 in the open book (phone and computer)
 wideScreen.addEventListener("change", function() {
-  PHOTOS_PER_PAGE = wideScreen.matches ? 4 : 2;
+  PHOTOS_PER_PAGE = 4;
   currentBookPage = 1;
   renderAlbum(document.getElementById("occasion-filter").value);
 });
@@ -2277,7 +2309,9 @@ function newCode() {
   const c = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   return Array.from({ length: 6 }, function() { return c[Math.floor(Math.random() * c.length)]; }).join("");
 }
-function inviteLink(code) { return location.origin + location.pathname + "?play=" + code; }
+// Inside the Android app the page address is https://localhost, so links must point to the real website
+const SITE_URL = "https://kenrotapia.github.io/Our-Memories/";
+function inviteLink(code) { return (location.hostname === "localhost" ? SITE_URL : location.origin + location.pathname) + "?play=" + code; }
 function pct(n) { return Math.round(n / 3 * 100); }
 function quizScores(r) {
   let h = 0, g = 0;
@@ -3162,3 +3196,6 @@ setMode(document.documentElement.getAttribute("data-mode") || "dark");
 byId("mode-btn").addEventListener("click", function() {
   setMode(document.documentElement.getAttribute("data-mode") === "light" ? "dark" : "light");
 });
+
+// Lets xmas.js show the letter saved in settings
+window.omXmasLetter = function() { return christmasLetter; };

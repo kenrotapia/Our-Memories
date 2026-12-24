@@ -1,6 +1,9 @@
 // Closed book when offline, saved photos, and the update bar.
 (function() {
   const startedOffline = { value: false };
+  // Inside the app the files are stored on the phone (https://localhost), so "online" must be checked against the real website
+  const LIVE_SITE = "https://kenrotapia.github.io/Our-Memories/";
+  const bundled = location.hostname === "localhost" && !!window.Capacitor;
   let shown = false, opening = false, fails = 0, score = 0, hearts = null;
 
   const css = document.createElement("style");
@@ -63,10 +66,16 @@
 
   // ---------- Is there internet? (navigator.onLine alone is not reliable inside apps) ----------
   async function ping() {
-    if (!navigator.onLine) return null;
+    if (!bundled && !navigator.onLine) return null;
     const stop = new AbortController();
-    const timer = setTimeout(function() { stop.abort(); }, 7000);
+    const timer = setTimeout(function() { stop.abort(); }, 12000);
     try {
+      if (bundled) {
+        // An answer from any one of these means there is internet
+        await Promise.any([LIVE_SITE + "manifest.webmanifest", "https://www.gstatic.com/generate_204", "https://res.cloudinary.com/"]
+          .map(function(u) { return fetch(u + "?ping=" + Date.now(), { cache: "no-store", mode: "no-cors", signal: stop.signal }); }));
+        return "";
+      }
       const res = await fetch("index.html?ping=" + Date.now(), { cache: "no-store", signal: stop.signal });
       return res.ok ? await res.text() : null;
     } catch (e) { return null; }
@@ -107,7 +116,24 @@
     '<text class="om-z z2" x="160" y="14" font-size="15" font-weight="800" fill="#c0627a">z</text>' +
     '</svg>';
 
+  function skipped() { try { return sessionStorage.getItem("omSkip") === "1"; } catch (e) { return false; } }
+
+  // So nobody is ever stuck behind the closed book
+  function addEscape() {
+    const book = document.getElementById("om-book");
+    if (!book || document.getElementById("om-skip")) return;
+    const b = node("button", "Open the book anyway", "om-skip");
+    b.className = "om-btn";
+    b.addEventListener("click", function() {
+      try { sessionStorage.setItem("omSkip", "1"); } catch (e) {}
+      openBook();
+    });
+    book.insertBefore(b, book.querySelector(".om-art"));
+  }
+
   function showBook() {
+    if (skipped()) return;
+    setTimeout(addEscape, 0);
     if (shown) return;
     shown = true;
     opening = false;
@@ -232,7 +258,7 @@
   let updating = false;
 
   async function offerUpdate(html) {
-    if (updating || running === null || versions(html) === running) return;
+    if (bundled || updating || running === null || versions(html) === running) return;
     updating = true;
     const bar = node("button", "💞 Downloading update…", "om-bar");
     document.body.appendChild(bar);
@@ -318,12 +344,17 @@
     });
   }
 
-  if (!navigator.onLine) { startedOffline.value = true; showBook(); }
-  else ping().then(function(html) {
-    if (html === null) { startedOffline.value = true; showBook(); }
+  // One slow answer is not enough to close the book
+  ping().then(function(first) {
+    if (first !== null) return;
+    setTimeout(function() {
+      ping().then(function(second) {
+        if (second === null) { startedOffline.value = true; showBook(); }
+      });
+    }, 1500);
   });
   window.addEventListener("online", check);
-  window.addEventListener("offline", showBook);
+  window.addEventListener("offline", check);
   document.addEventListener("visibilitychange", function() { if (!document.hidden) check(); });
   setInterval(function() { if (!document.hidden && (shown || Date.now() % 30000 < 8000)) check(); }, 8000);
 })();
