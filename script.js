@@ -165,6 +165,17 @@ function daysUntil(monthDay, now) {
   return Math.round((next - today) / 86400000);
 }
 
+// On the last day the countdown is in hours, and in minutes during the final hour
+function hoursLeft(now) {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const mins = Math.max(1, Math.ceil((start - now) / 60000));
+  return mins >= 60 ? { n: Math.ceil(mins / 60), unit: "hour", days: mins / 1440 } : { n: mins, unit: "minute", days: mins / 1440 };
+}
+function plural(n, unit) { return unit + (n === 1 ? "" : "s"); }
+function timeLeft(e, now) {
+  return e.days === 1 ? hoursLeft(now) : { n: e.days, unit: "day", days: e.days };
+}
+
 function anniversaryParts() {
   const p = ANNIVERSARY_DATE.split("-").map(Number);
   return [p[1], p[2]];
@@ -250,19 +261,25 @@ function updateBirthdayCard() {
       valentine: "Happy Valentine's, My Love", christmas: "Merry Christmas, My Love" }[first.kind], heading);
     if (first.kind === "anniversary" && years > 0) add(years + (years === 1 ? " year of us" : " years of us"));
   } else {
+    const left = timeLeft(first, now);
     add({ birthday: "🎁 ", anniversary: "💍 ", valentine: "💘 ", christmas: "🎄 " }[first.kind] + labelOf(first) + " in");
-    add(String(first.days), "font-size:4.5rem;font-weight:800;line-height:1.1");
-    add((first.days === 1 ? "day, " : "days, ") + dateOf(first));
+    add(String(left.n), "font-size:4.5rem;font-weight:800;line-height:1.1");
+    add(plural(left.n, left.unit) + ", " + dateOf(first));
     const track = add("", "height:8px;border-radius:8px;background:var(--card-border);margin:12px 0 0;overflow:hidden");
     const fill = document.createElement("div");
-    fill.style.cssText = "height:100%;background:var(--gold);width:" + Math.round((first.from - first.days) / first.from * 100) + "%";
+    fill.style.cssText = "height:100%;background:var(--gold);width:" + Math.round((first.from - left.days) / first.from * 100) + "%";
     track.appendChild(fill);
   }
   list.slice(1).forEach(function(e) {
-    add(e.days === 0 ? labelOf(e) + " is today!" : labelOf(e) + " in " + e.days + (e.days === 1 ? " day, " : " days, ") + dateOf(e),
+    const t = timeLeft(e, now);
+    add(e.days === 0 ? labelOf(e) + " is today!" : labelOf(e) + " in " + t.n + " " + plural(t.n, t.unit) + ", " + dateOf(e),
       "font-size:.9rem;margin-top:10px");
   });
 }
+// While something is less than a day away, keep the hours fresh
+setInterval(function() {
+  if (comingEvents(new Date()).some(function(e) { return e.days === 1; })) updateBirthdayCard();
+}, 60000);
 
 // An empty title means "use the greeting that matches the theme"
 let lastCustomTitle = "";
@@ -1179,9 +1196,10 @@ function updateCountdown() {
   const next = new Date(today.getFullYear(), parts[1] - 1, parts[2]);
   if (next < today) next.setFullYear(next.getFullYear() + 1);
   const days = Math.round((next - today) / 86400000);
+  const left = days === 1 ? hoursLeft(new Date()) : { n: days, unit: "day" };
   document.getElementById("countdown-text").textContent = days === 0
     ? "🎉 Happy Anniversary, my love!"
-    : "💞 " + days + (days === 1 ? " day" : " days") + " until our anniversary";
+    : "💞 " + left.n + " " + plural(left.n, left.unit) + " until our anniversary";
 }
 updateCountdown();
 setInterval(updateCountdown, 60000);
