@@ -825,7 +825,29 @@ async function loadSongs() {
     songSelector.appendChild(opt);
     if (idx === 0) setSong(s.url, s.title);
   });
+  autoPlaySong();
 }
+
+// The first song starts by itself, at half volume
+let songStarted = false;
+function autoPlaySong() {
+  if (songStarted || !audioEl.src) return;
+  audioEl.volume = 0.5;
+  audioEl.play().catch(function() {}); // some browsers wait for a tap first
+}
+audioEl.addEventListener("play", function() { songStarted = true; });
+document.addEventListener("click", autoPlaySong);
+
+// Quiet when the app is in the background, and carry on when it comes back
+let pausedByLeaving = false;
+document.addEventListener("visibilitychange", function() {
+  if (document.hidden) {
+    pausedByLeaving = !audioEl.paused;
+    audioEl.pause();
+  } else if (pausedByLeaving) {
+    audioEl.play().catch(function() {});
+  }
+});
 
 function setSong(url, title) {
   audioEl.src = url;
