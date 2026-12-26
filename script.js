@@ -853,11 +853,18 @@ audioEl.addEventListener("pause", function() { playPauseBtn.textContent = "â–¶ï¸
 // ==========================================
 document.getElementById("admin-toggle-btn").addEventListener("click", function() {
   if (!isAdmin) return;
-  document.getElementById("admin-panel").classList.remove("hidden");
+  const panel = document.getElementById("admin-panel");
+  panel.classList.remove("closing");
+  panel.classList.remove("hidden");
   renderAdminMediaList();
 });
 document.getElementById("close-admin-btn").addEventListener("click", function() {
-  document.getElementById("admin-panel").classList.add("hidden");
+  const panel = document.getElementById("admin-panel");
+  if (panel.classList.contains("hidden") || panel.classList.contains("closing")) return;
+  // Slides down and fades out first, then hides (no wait with Lite mode or reduced motion)
+  if (liteMode || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { panel.classList.add("hidden"); return; }
+  panel.classList.add("closing");
+  setTimeout(function() { panel.classList.add("hidden"); panel.classList.remove("closing"); }, 300);
 });
 
 document.getElementById("save-settings-btn").addEventListener("click", async function() {
