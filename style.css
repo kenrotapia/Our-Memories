@@ -738,7 +738,7 @@ button:active:not(.cover):not(.falling-heart) { transform: scale(0.95); }
 .hang-keys button { padding: 10px 0; }
 .hang-keys button:disabled { opacity: 0.3; }
 /* Keep floating buttons off the letter keys */
-body:has(#games-tab:not(.hidden) #g-hang:not(.hidden)) #mini-tree, body:has(#games-tab:not(.hidden) #g-draw:not(.hidden)) #mini-tree { display: none !important; }
+body:has(#games-tab:not(.hidden) #g-race:not(.hidden)) #mini-tree, body:has(#games-tab:not(.hidden) #g-hang:not(.hidden)) #mini-tree, body:has(#games-tab:not(.hidden) #g-draw:not(.hidden)) #mini-tree { display: none !important; }
 #g-hang, #g-draw { padding-bottom: 110px; }
 
 /* Draw and guess */
@@ -836,3 +836,32 @@ html[data-mode="light"] .sticker-tray #sticker-message { background: rgba(122, 4
   #admin-panel, #admin-panel * { animation: none !important; }
 }
 .lite #admin-panel, .lite #admin-panel * { animation: none !important; }
+
+/* Faith's panel uses the same slide animation as the settings panel */
+#partner-panel { animation: adminBackdropIn 0.35s ease both; }
+#partner-panel .admin-box { animation: adminSlideUp 0.5s cubic-bezier(0.22, 0.9, 0.3, 1.08) both; }
+#partner-panel .admin-box > * { animation: adminItem 0.45s ease both; }
+#partner-panel .admin-box > :nth-child(1) { animation-delay: 0.12s; }
+#partner-panel .admin-box > :nth-child(2) { animation-delay: 0.18s; }
+#partner-panel .admin-box > :nth-child(3) { animation-delay: 0.24s; }
+#partner-panel .admin-box > :nth-child(4) { animation-delay: 0.3s; }
+#partner-panel .admin-box > :nth-child(n+5) { animation-delay: 0.36s; }
+#partner-panel.closing { animation: adminBackdropOut 0.3s ease both; pointer-events: none; }
+#partner-panel.closing .admin-box { animation: adminSlideDown 0.3s ease-in both; }
+#partner-panel.closing .admin-box > * { animation: none; }
+#partner-toggle-btn { transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+#partner-toggle-btn:active { transform: rotate(-15deg) scale(1.15); }
+#partner-panel textarea, #partner-panel input[type="text"] { width: 100%; box-sizing: border-box; }
+@media (prefers-reduced-motion: reduce) { #partner-panel, #partner-panel * { animation: none !important; } }
+.lite #partner-panel, .lite #partner-panel * { animation: none !important; }
+
+/* Heart Race and scoreboard */
+.race-track { max-width: 360px; margin: 8px auto; }
+.race-lane { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.race-lane small { width: 36px; text-align: left; }
+.race-road { position: relative; flex: 1; height: 38px; border-radius: 10px; background: rgba(128,128,128,.25); border-right: 6px dashed var(--gold); }
+.race-car { position: absolute; top: 3px; left: 0; width: 34px; font-size: 1.6rem; transform: scaleX(-1); transition: left .35s ease; }
+#g-race { padding-bottom: 110px; }
+#race-body > button { margin-top: 8px; }
+.board-table { width: 100%; max-width: 360px; margin: 10px auto; border-collapse: collapse; }
+.board-table th, .board-table td { padding: 9px 4px; border-bottom: 1px solid var(--card-border); }

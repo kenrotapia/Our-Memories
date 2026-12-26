@@ -10,6 +10,7 @@
     ["edit-modal", "close-edit-btn"],
     ["upload-modal", "close-upload-btn"],
     ["admin-panel", "close-admin-btn"],
+    ["partner-panel", "close-partner-btn"],
     ["tree-screen", "close-tree"],
     ["recap", "recap-close"],
     ["corner-sheet", "corner-close"]

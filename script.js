@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
-  getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc, updateDoc, query, where, onSnapshot
+  getFirestore, collection, addDoc, getDocs, deleteDoc, doc, setDoc, getDoc, updateDoc, query, where, onSnapshot, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut,
@@ -79,6 +79,7 @@ onAuthStateChanged(auth, function(user) {
   opened = true;
   isAdmin = user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
   document.getElementById("admin-toggle-btn").hidden = !isAdmin;
+  document.getElementById("partner-toggle-btn").hidden = isAdmin;
   passwordInput.value = "";
   lockScreen.classList.add("hidden");
   mainApp.classList.remove("hidden");
@@ -104,6 +105,7 @@ async function initApp() {
     finishLoading();
     loadNotes();
     loadContent();
+    watchWheel();
     loadBucket();
     loadCoupons();
     queueCover();
@@ -858,13 +860,54 @@ document.getElementById("admin-toggle-btn").addEventListener("click", function()
   panel.classList.remove("hidden");
   renderAdminMediaList();
 });
-document.getElementById("close-admin-btn").addEventListener("click", function() {
-  const panel = document.getElementById("admin-panel");
+function closePanel(id) {
+  const panel = document.getElementById(id);
   if (panel.classList.contains("hidden") || panel.classList.contains("closing")) return;
   // Slides down and fades out first, then hides (no wait with Lite mode or reduced motion)
   if (liteMode || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { panel.classList.add("hidden"); return; }
   panel.classList.add("closing");
   setTimeout(function() { panel.classList.add("hidden"); panel.classList.remove("closing"); }, 300);
+}
+document.getElementById("close-admin-btn").addEventListener("click", function() { closePanel("admin-panel"); });
+document.getElementById("close-partner-btn").addEventListener("click", function() { closePanel("partner-panel"); });
+
+// ---------- Faith's panel: only the title, the note and the wheel ideas ----------
+document.getElementById("partner-toggle-btn").addEventListener("click", function() {
+  const panel = document.getElementById("partner-panel");
+  document.getElementById("partner-title").value = document.getElementById("edit-title-input").value;
+  document.getElementById("partner-letter").value = document.getElementById("love-letter-text").textContent;
+  document.getElementById("partner-dates").value = dateIdeas.join("\n");
+  document.getElementById("partner-status").textContent = "";
+  panel.classList.remove("closing");
+  panel.classList.remove("hidden");
+});
+document.getElementById("partner-save-btn").addEventListener("click", async function() {
+  const status = document.getElementById("partner-status");
+  const title = document.getElementById("partner-title").value.trim();
+  const letter = document.getElementById("partner-letter").value.trim();
+  const ideas = splitLines(document.getElementById("partner-dates").value);
+  if (ideas.length < 2 || ideas.length > 10) { status.textContent = "The wheel needs between 2 and 10 ideas."; return; }
+  const button = this;
+  button.disabled = true;
+  status.textContent = "Saving…";
+  try {
+    // updateDoc touches only these fields, never the rest of the settings
+    await updateDoc(doc(db, "settings", "main"), { title: title, letter: letter });
+    await updateDoc(doc(db, "settings", "content"), { dates: ideas.join("\n") });
+  } catch (err) {
+    console.error(err);
+    status.textContent = "Could not save. Tell Kenro, he may need to switch your editing on.";
+    button.disabled = false;
+    return;
+  }
+  document.getElementById("edit-title-input").value = title;
+  document.getElementById("edit-letter-input").value = letter;
+  document.getElementById("love-letter-text").textContent = letter || "Every moment with you is my favorite gift. ❤️";
+  dateIdeas.splice(0, dateIdeas.length, ...ideas);
+  buildWheel();
+  showTheme(title);
+  status.textContent = "Saved! 💌";
+  button.disabled = false;
 });
 
 document.getElementById("save-settings-btn").addEventListener("click", async function() {
@@ -1216,19 +1259,49 @@ function buildWheel() {
 }
 buildWheel();
 
-spinBtn.addEventListener("click", function() {
+function runSpin(index, byLove) {
   const resultText = document.getElementById("wheel-result");
-  const index = Math.floor(Math.random() * dateIdeas.length);
   const target = 360 - (index + 0.5) * (360 / dateIdeas.length); // puts that slice under the pointer
   currentRotation += 1440 + ((target - currentRotation) % 360 + 360) % 360;
   wheel.style.transform = "rotate(" + currentRotation + "deg)";
-  resultText.textContent = "Spinning... 🎲";
+  resultText.textContent = byLove ? "Your love is spinning the wheel... 🎲" : "Spinning... 🎲";
   spinBtn.disabled = true;
   setTimeout(function() {
-    resultText.textContent = "We are doing: " + dateIdeas[index] + "!";
+    resultText.textContent = (byLove ? "Your love spun: " : "We are doing: ") + dateIdeas[index] + "!";
     spinBtn.disabled = false;
   }, 3000);
+}
+
+let lastWheelId = "";
+spinBtn.addEventListener("click", function() {
+  const index = Math.floor(Math.random() * dateIdeas.length);
+  runSpin(index, false);
+  // Tells the other phone, so it can spin along if the app is open there
+  lastWheelId = Math.random().toString(36).slice(2);
+  setDoc(doc(db, "settings", "wheel"), { id: lastWheelId, index: index, idea: dateIdeas[index], by: me(), at: Date.now() })
+    .catch(function(err) { console.error("Could not share the spin", err); });
 });
+
+// Spins here too when your love spins while this app is open
+let wheelFirst = true;
+function watchWheel() {
+  onSnapshot(doc(db, "settings", "wheel"), function(snap) {
+    const first = wheelFirst;
+    wheelFirst = false;
+    if (!snap.exists()) return;
+    const d = snap.data();
+    if (d.id === lastWheelId) return; // that was our own spin
+    lastWheelId = d.id;
+    if (d.by === me()) return;
+    const index = Math.min(Number(d.index) || 0, dateIdeas.length - 1);
+    // The first reading only spins if it is brand new, otherwise it just shows the last result
+    if (!first || Math.abs(Date.now() - (d.at || 0)) < 15000) {
+      runSpin(index, true);
+    } else {
+      document.getElementById("wheel-result").textContent = "Last spin by your love: " + (d.idea || dateIdeas[index]) + " 💞";
+    }
+  }, function(err) { console.error("Wheel sharing is off", err); });
+}
 
 // ==========================================
 // 9. COUNTDOWN & SURPRISE MEMORY
@@ -2054,7 +2127,7 @@ el("lite-btn").addEventListener("click", function() {
 // ==========================================
 // 21. GAMES PAGE
 // ==========================================
-const GAME_PANELS = ["games-hub", "g-memory", "g-quiz", "g-which", "g-wyr", "g-howto", "g-hearts", "g-hang", "g-draw"];
+const GAME_PANELS = ["games-hub", "g-memory", "g-quiz", "g-which", "g-wyr", "g-howto", "g-hearts", "g-hang", "g-draw", "g-race", "g-board"];
 function mk(tag, className, text) {
   const n = document.createElement(tag);
   if (className) n.className = className;
@@ -2072,6 +2145,7 @@ const HOW_TO = {
   "g-hearts": ["Catch the hearts", "1 player · 30 seconds", ["Hearts fall from the top.", "Tap them before they reach the bottom.", "Gold hearts count double.", "Your best score is saved on this phone."]],
   "g-memory": ["Memory flip", "1 player · levels", ["Flip two cards to find matching photos.", "Fewer moves means a better score.", "Each level adds more pairs."]],
   "g-quiz": ["How well do we know us", "2 players", ["Start a game and send the invite link, or join with a code.", "Each of you writes 3 questions about yourself.", "Answer each other's within 20 seconds.", "See how well you know each other."]],
+  "g-race": ["Heart Race", "2 players · first to the finish", ["Start a race and give your love the code.", "You both tap the same game to begin.", "Catch the hearts: first to 20 wins.", "Hangman: you both solve the same word. First to solve it wins, 6 mistakes allowed.", "Wins and losses go to our scoreboard."]],
   "g-draw": ["Draw and guess", "2 players · 5 rounds", ["Start a game and give your love the code.", "One of you draws a secret word. No letters or numbers!", "The other watches live and guesses in 60 seconds.", "A faster guess scores more, then you swap.", "Save a favourite drawing to the album."]],
   "g-hang": ["Hangman", "2 players", ["Start a game and give your love the code.", "One of you types a secret word.", "The other guesses letters, with 6 wrong guesses allowed.", "Then you swap."]],
   "g-which": ["Which memory?", "1 player · 5 rounds", ["A caption from the album is shown.", "Pick the matching photo out of four.", "It needs photos with captions."]],
@@ -2100,6 +2174,7 @@ function startGame(id) {
   if (id === "g-quiz") quizHome();
   if (id === "g-hang") hangHome();
   if (id === "g-draw") drawHome();
+  if (id === "g-race") raceHome();
   if (id === "g-which") startWhich();
   if (id === "g-wyr") startWyr();
 }
@@ -2160,7 +2235,7 @@ document.querySelectorAll("[data-back]").forEach(function(b) {
   b.addEventListener("click", function() { stopRoom(); showGame("games-hub"); });
 });
 document.querySelector('[data-tab="games-tab"]').addEventListener("click", function() {
-  if (!quizUnsub && !hangUnsub && !drawUnsub) showGame("games-hub");
+  if (!quizUnsub && !hangUnsub && !drawUnsub && !raceUnsub) showGame("games-hub");
 });
 
 // ---------- Memory game levels ----------
@@ -2312,6 +2387,8 @@ var pendingPlay = (new URLSearchParams(location.search).get("play") || "").toUpp
 if (new URLSearchParams(location.search).has("play")) history.replaceState(null, "", location.pathname);
 
 function stopRoom() {
+  if (raceUnsub) { raceUnsub(); raceUnsub = null; }
+  stopRaceTimers();
   if (drawUnsub) { drawUnsub(); drawUnsub = null; }
   clearInterval(drawClock);
   if (hangUnsub) { hangUnsub(); hangUnsub = null; }
@@ -2379,6 +2456,7 @@ async function joinQuiz(code) {
   const body = el("quiz-body");
   if (!snap.exists()) { body.textContent = "That game was not found 😢"; return; }
   const r = snap.data();
+  if (r.game === "race") { showGame("g-race"); return joinRace(code); }
   if (r.game === "draw") { showGame("g-draw"); return joinDraw(code); }
   if (r.game === "hangman") { showGame("g-hang"); return joinHang(code); }
   if (r.host !== me()) {
@@ -3016,6 +3094,289 @@ new MutationObserver(function() {
   el("notes-list").querySelectorAll(".note-card > p").forEach(shorten);
 }).observe(el("notes-list"), { childList: true });
 shorten(el("love-letter-text"));
+
+// ==========================================
+// HEART RACE (live) and OUR SCOREBOARD. Uses the "rooms" collection.
+// ==========================================
+var raceUnsub = null;
+var raceTick = null;
+var raceSpawn = null;
+var raceRoom = null;
+var raceView = "";
+var raceSeen = {}; // when this phone first saw each round
+const RACE_GOAL = 20;
+const RACE_NAMES = { catch: "Catch the hearts", hang: "Same-word Hangman" };
+
+function stopRaceTimers() {
+  clearInterval(raceTick);
+  clearInterval(raceSpawn);
+  raceTick = raceSpawn = null;
+}
+
+function raceError(err) {
+  console.error(err);
+  el("race-body").textContent = "Could not connect. Check your internet and try again.";
+}
+
+function lobbyFields() {
+  return { state: "lobby", hv: "", gv: "", hp: 0, gp: 0, hg: "", gg: "", word: "", winner: "" };
+}
+
+async function raceHome() {
+  stopRoom();
+  raceView = "";
+  const body = el("race-body");
+  body.innerHTML = "";
+  body.appendChild(hangButton("Start a new race", "primary-btn", async function() {
+    const code = Math.random().toString(36).slice(2, 7).toUpperCase();
+    try {
+      await setDoc(doc(db, "rooms", code), Object.assign({ game: "race", host: me(), guest: "", players: [me()],
+        round: 0, tally: {}, createdAt: Date.now() }, lobbyFields()));
+      watchRace(code);
+    } catch (err) { raceError(err); }
+  }));
+  const input = mk("input", "draw-input");
+  input.placeholder = "Race code";
+  input.maxLength = 8;
+  body.appendChild(input);
+  body.appendChild(hangButton("Join with a code", "secondary-btn", function() {
+    const code = input.value.trim().toUpperCase();
+    if (code) joinRace(code).catch(raceError);
+  }));
+  try {
+    const snap = await getDocs(query(collection(db, "rooms"), where("players", "array-contains", me())));
+    let last = null;
+    snap.forEach(function(d) {
+      const r = d.data();
+      if (r.game === "race" && (!last || r.createdAt > last.at)) last = { code: d.id, at: r.createdAt };
+    });
+    if (last && !raceUnsub && !el("g-race").classList.contains("hidden"))
+      body.appendChild(hangButton("Back to our race " + last.code, "secondary-btn", function() { watchRace(last.code); }));
+  } catch (err) { console.error(err); }
+}
+
+async function joinRace(code) {
+  const ref = doc(db, "rooms", code);
+  const snap = await getDoc(ref);
+  const r = snap.exists() ? snap.data() : null;
+  if (!r || r.game !== "race" || (r.host !== me() && r.guest && r.guest !== me())) {
+    el("race-body").appendChild(mk("p", "error-text", "That race was not found or is full 😢"));
+    return;
+  }
+  if (r.host !== me() && !r.guest) await updateDoc(ref, { guest: me(), players: [r.host, me()] });
+  watchRace(code);
+}
+
+function watchRace(code) {
+  stopRoom();
+  raceView = "";
+  raceUnsub = onSnapshot(doc(db, "rooms", code), function(snap) {
+    if (!snap.exists()) return;
+    raceRoom = snap.data();
+    const r = raceRoom;
+    // The host starts the round once both picked the same game
+    if (r.state === "lobby" && r.hv && r.hv === r.gv && r.host === me()) {
+      const word = DRAW_WORDS[Math.floor(Math.random() * DRAW_WORDS.length)];
+      updateDoc(doc(db, "rooms", code), Object.assign(lobbyFields(), { state: "play", mode: r.hv, round: r.round + 1,
+        word: word.toUpperCase() })).catch(raceError);
+      return;
+    }
+    const view = [r.state, r.round, r.winner, !!r.guest, r.hv, r.gv].join("|");
+    if (view !== raceView) { raceView = view; buildRace(code); }
+    updateCars();
+  }, raceError);
+}
+
+function raceProgress(isHost) {
+  const r = raceRoom;
+  if (r.mode === "catch") return Math.min(1, (isHost ? r.hp : r.gp) / RACE_GOAL);
+  const letters = Array.from(new Set(r.word.replace(/[^A-Z]/g, "").split("")));
+  const guessed = isHost ? r.hg : r.gg;
+  return letters.filter(function(l) { return guessed.indexOf(l) >= 0; }).length / (letters.length || 1);
+}
+
+function updateCars() {
+  const r = raceRoom;
+  [true, false].forEach(function(isHost) {
+    const car = el(isHost === (r.host === me()) ? "car-me" : "car-love");
+    if (car) car.style.left = "calc(" + (raceProgress(isHost) * 100) + "% - " + (raceProgress(isHost) * 34) + "px)";
+  });
+}
+
+// Records the winner once, even if both finish at the same moment
+function endRace(code, winner) {
+  const ref = doc(db, "rooms", code);
+  const round = raceRoom.round;
+  runTransaction(db, async function(tx) {
+    const r = (await tx.get(ref)).data();
+    if (r.state !== "play" || r.round !== round) return;
+    const tally = Object.assign({}, r.tally);
+    if (winner !== "none") {
+      const key = r.mode + "_" + winner;
+      tally[key] = (tally[key] || 0) + 1;
+    }
+    tx.update(ref, { state: "done", winner: winner, tally: tally });
+  }).catch(raceError);
+}
+
+function buildRace(code) {
+  stopRaceTimers();
+  const r = raceRoom, ref = doc(db, "rooms", code), body = el("race-body");
+  const isHost = r.host === me(), mine = isHost ? "host" : "guest";
+  body.innerHTML = "";
+  body.appendChild(mk("p", "status-text", "Code " + code));
+  if (!r.guest) { body.appendChild(mk("p", "", "Waiting for your love to join with the code " + code + ".")); return; }
+
+  if (r.state === "lobby") {
+    const myPick = isHost ? r.hv : r.gv, theirPick = isHost ? r.gv : r.hv;
+    body.appendChild(mk("p", "", "Pick a game. It starts when you both choose the same one."));
+    ["catch", "hang"].forEach(function(mode) {
+      body.appendChild(hangButton(RACE_NAMES[mode] + (myPick === mode ? " ✓" : ""), myPick === mode ? "primary-btn" : "secondary-btn", function() {
+        const change = {};
+        change[isHost ? "hv" : "gv"] = mode;
+        updateDoc(ref, change).catch(raceError);
+      }));
+    });
+    if (theirPick) body.appendChild(mk("p", "status-text", "Your love picked " + RACE_NAMES[theirPick]));
+    return;
+  }
+
+  const track = mk("div", "race-track");
+  [["car-me", "🚗", "You"], ["car-love", "🚙", "Love"]].forEach(function(row) {
+    const lane = mk("div", "race-lane");
+    lane.appendChild(mk("small", "", row[2]));
+    const road = mk("div", "race-road");
+    const car = mk("span", "race-car", row[1]);
+    car.id = row[0];
+    road.appendChild(car);
+    lane.appendChild(road);
+    track.appendChild(lane);
+  });
+  body.appendChild(track);
+
+  if (r.state === "done") {
+    body.appendChild(mk("h3", "", r.winner === "none" ? "Nobody solved it 🤝" : r.winner === mine ? "You win! 🏆" : "Your love wins! 💕"));
+    if (r.mode === "hang") body.appendChild(mk("p", "", "The word was " + r.word));
+    body.appendChild(hangButton("Race again", "primary-btn", function() { updateDoc(ref, lobbyFields()).catch(raceError); }));
+    body.appendChild(hangButton("🏆 Our scoreboard", "secondary-btn", showBoard));
+    return;
+  }
+
+  const key = code + r.round;
+  if (!raceSeen[key]) raceSeen[key] = Date.now();
+  const note = mk("p", "status-text", "");
+  const area = mk("div", "");
+  body.appendChild(note);
+  body.appendChild(area);
+  body.appendChild(hangButton("Cancel this race", "secondary-btn", function() { updateDoc(ref, lobbyFields()).catch(raceError); }));
+  let started = false;
+  function go() {
+    const wait = 3 - Math.floor((Date.now() - raceSeen[key]) / 1000);
+    if (wait > 0) { note.textContent = "Get ready… " + wait; return; }
+    if (started) return;
+    started = true;
+    clearInterval(raceTick);
+    note.textContent = r.mode === "catch" ? "Catch 20 hearts first!" : "Solve the word first!";
+    if (r.mode === "catch") raceCatch(code, area);
+    else raceHang(code, area);
+  }
+  raceTick = setInterval(go, 200);
+  go();
+}
+
+function raceCatch(code, area) {
+  const ref = doc(db, "rooms", code), isHost = raceRoom.host === me();
+  let score = isHost ? raceRoom.hp : raceRoom.gp;
+  area.className = "heart-box";
+  raceSpawn = setInterval(function() {
+    spawnHeart(area, function(points) {
+      if (score >= RACE_GOAL) return;
+      score = Math.min(RACE_GOAL, score + points);
+      const change = {};
+      change[isHost ? "hp" : "gp"] = score;
+      raceRoom[isHost ? "hp" : "gp"] = score;
+      updateCars();
+      updateDoc(ref, change).then(function() { if (score >= RACE_GOAL) endRace(code, isHost ? "host" : "guest"); }).catch(raceError);
+    });
+  }, 600);
+}
+
+function raceHang(code, area) {
+  const ref = doc(db, "rooms", code), isHost = raceRoom.host === me(), field = isHost ? "hg" : "gg";
+  function misses(guessed) { return guessed.split("").filter(function(l) { return l && raceRoom.word.indexOf(l) < 0; }).length; }
+  function draw() {
+    const guessed = raceRoom[field], word = raceRoom.word, out = misses(guessed) >= 6;
+    area.innerHTML = "";
+    area.appendChild(mk("p", "hang-lives", "❤️".repeat(Math.max(0, 6 - misses(guessed))) + "🤍".repeat(Math.min(6, misses(guessed)))));
+    const row = mk("div", "hang-word");
+    word.split(" ").forEach(function(part) {
+      const group = mk("span", "hang-part");
+      part.split("").forEach(function(l) { group.appendChild(mk("b", "", /[A-Z]/.test(l) ? (guessed.indexOf(l) >= 0 ? l : "") : l)); });
+      row.appendChild(group);
+    });
+    area.appendChild(row);
+    if (out) { area.appendChild(mk("p", "", "Out of hearts. Waiting for your love…")); return; }
+    const keys = mk("div", "hang-keys");
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach(function(l) {
+      const b = hangButton(l, "secondary-btn", function() {
+        raceRoom[field] = guessed + l;
+        const change = {};
+        change[field] = raceRoom[field];
+        draw();
+        updateCars();
+        updateDoc(ref, change).then(function() {
+          if (raceProgress(isHost) === 1) endRace(code, isHost ? "host" : "guest");
+          else if (misses(raceRoom.hg) >= 6 && misses(raceRoom.gg) >= 6) endRace(code, "none");
+        }).catch(raceError);
+      });
+      b.disabled = guessed.indexOf(l) >= 0;
+      keys.appendChild(b);
+    });
+    area.appendChild(keys);
+  }
+  draw();
+}
+
+async function showBoard() {
+  stopRoom();
+  showGame("g-board");
+  const body = el("board-body");
+  body.textContent = "Loading…";
+  try {
+    const snap = await getDocs(query(collection(db, "rooms"), where("players", "array-contains", me())));
+    const stats = { catch: [0, 0], hang: [0, 0] };
+    snap.forEach(function(d) {
+      const r = d.data();
+      if (r.game !== "race") return;
+      const mine = r.host === me() ? "host" : "guest", theirs = mine === "host" ? "guest" : "host";
+      Object.keys(stats).forEach(function(mode) {
+        stats[mode][0] += (r.tally || {})[mode + "_" + mine] || 0;
+        stats[mode][1] += (r.tally || {})[mode + "_" + theirs] || 0;
+      });
+    });
+    const total = [stats.catch[0] + stats.hang[0], stats.catch[1] + stats.hang[1]];
+    body.innerHTML = "";
+    body.appendChild(mk("h3", "", total[0] === total[1] ? "It’s a tie " + total[0] + " : " + total[1] + " 🤝"
+      : (total[0] > total[1] ? "You lead " : "Your love leads ") + Math.max(total[0], total[1]) + " : " + Math.min(total[0], total[1])));
+    const table = mk("table", "board-table");
+    function row(cells, tag) {
+      const tr = mk("tr");
+      cells.forEach(function(text) { tr.appendChild(mk(tag || "td", "", String(text))); });
+      table.appendChild(tr);
+    }
+    row(["Game", "W", "L", "W/L", "Win %"], "th");
+    [["catch", "Hearts"], ["hang", "Hangman"], ["all", "Total"]].forEach(function(g) {
+      const v = g[0] === "all" ? total : stats[g[0]], w = v[0], l = v[1];
+      row([g[1], w, l, l ? (w / l).toFixed(2) : (w ? w.toFixed(2) : "–"), w + l ? Math.round(w / (w + l) * 100) + "%" : "–"]);
+    });
+    body.appendChild(table);
+    body.appendChild(mk("p", "status-text", "This is your side. Your love sees theirs."));
+  } catch (err) {
+    console.error(err);
+    body.textContent = "Could not load the scoreboard. Check your internet.";
+  }
+}
+el("board-btn").addEventListener("click", showBoard);
 
 // Apply today's theme right away, and again when the date changes
 showTheme("");

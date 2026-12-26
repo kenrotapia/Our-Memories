@@ -10,7 +10,7 @@
   <link rel="icon" href="icon-192.png" />
   <script>try { document.documentElement.setAttribute("data-mode", localStorage.getItem("mode") || "dark"); } catch (e) {}</script>
   <meta name="theme-color" content="#0b1a12" />
-  <link rel="stylesheet" href="style.css?v=32" />
+  <link rel="stylesheet" href="style.css?v=34" />
   <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
 </head>
 <body>
@@ -79,6 +79,7 @@
       <div class="header-top">
         <h1 id="site-title" class="script-font">Merry Christmas, My Love</h1>
         <button id="admin-toggle-btn" class="icon-btn" title="Admin Settings" hidden>⚙️</button>
+        <button id="partner-toggle-btn" class="icon-btn" title="Edit our page" hidden>✏️</button>
         <button id="lite-btn" class="secondary-btn" aria-pressed="false">⚡ Lite: Off</button>
         <button id="mode-btn" class="secondary-btn">☀️ Light</button>
         <button id="logout-btn" class="secondary-btn">Log out</button>
@@ -187,6 +188,8 @@
         <p class="group-hint">Open a game, send the invite link, and wait for the other to join.</p>
         <div class="game-menu">
         <button class="menu-card" data-game="g-draw"><span><strong>Draw and guess</strong><small>Draw a word, the other guesses</small></span><em>Invite</em></button>
+        <button class="menu-card" data-game="g-race"><span><strong>Heart Race</strong><small>Hearts or Hangman, first to the finish</small></span><em>Invite</em></button>
+        <button id="board-btn" class="menu-card"><span><strong>🏆 Our scoreboard</strong><small>Wins, losses and ratio for each race</small></span><em>Stats</em></button>
         <button class="menu-card" data-game="g-quiz"><span><strong>How well do we know us</strong><small>Questions about each other</small></span><em>Invite</em></button>
         <button class="menu-card" data-game="g-hang"><span><strong>Hangman</strong><small>Guess the secret word</small></span><em>Invite</em></button>
         </div>
@@ -249,6 +252,22 @@
         <div class="glass-card fun-card">
           <h2 class="script-font">Draw and guess 🎨</h2>
           <div id="draw-body"></div>
+        </div>
+      </div>
+
+      <div id="g-race" class="hidden">
+        <button class="secondary-btn" data-back>❮ Games</button>
+        <div class="glass-card fun-card">
+          <h2 class="script-font">Heart Race 🏁</h2>
+          <div id="race-body"></div>
+        </div>
+      </div>
+
+      <div id="g-board" class="hidden">
+        <button class="secondary-btn" data-back>❮ Games</button>
+        <div class="glass-card fun-card">
+          <h2 class="script-font">Our scoreboard 🏆</h2>
+          <div id="board-body"></div>
         </div>
       </div>
 
@@ -362,6 +381,31 @@
         <select id="song-selector"></select>
       </div>
       <audio id="bg-audio" loop></audio>
+    </div>
+  </div>
+
+  <!-- Faith's panel: only her title, note and date wheel ideas -->
+  <div id="partner-panel" class="overlay-screen hidden">
+    <div class="glass-card admin-box">
+      <div class="admin-header">
+        <h2>Edit our page ✏️</h2>
+        <button id="close-partner-btn" class="icon-btn">✖️</button>
+      </div>
+      <div class="admin-section">
+        <h3>Header title</h3>
+        <input id="partner-title" type="text" maxlength="60" placeholder="Leave empty for the usual greeting" />
+      </div>
+      <div class="admin-section">
+        <h3>"A Note For You" message</h3>
+        <textarea id="partner-letter" rows="5" placeholder="Write the note that shows on our page"></textarea>
+      </div>
+      <div class="admin-section">
+        <h3>Date Night Wheel ideas</h3>
+        <p class="status-text">One idea per line, between 2 and 10. Start a line with an emoji to show it on the wheel.</p>
+        <textarea id="partner-dates" rows="7"></textarea>
+      </div>
+      <button id="partner-save-btn" class="primary-btn">Save</button>
+      <p id="partner-status" class="status-text" aria-live="polite"></p>
     </div>
   </div>
 
@@ -521,6 +565,6 @@
   <script src="offline.js?v=6"></script>
   <script src="xmas.js?v=1"></script>
   <script src="save.js?v=1"></script>
-  <script type="module" src="script.js?v=37"></script>
+  <script type="module" src="script.js?v=39"></script>
 </body>
 </html>
