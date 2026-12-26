@@ -801,9 +801,13 @@ html[data-mode="light"] .sticker-tray #sticker-message { background: rgba(122, 4
   }
   .album-grid.book-mode .edit-btn {
     position: absolute; top: 4px; right: 4px; margin: 0; padding: 1px 6px; font-size: 0.7rem;
-    background: rgba(253, 246, 227, 0.85); color: #6b3a1c; border-radius: 10px; z-index: 5;
+    background: rgba(253, 246, 227, 0.85); color: #6b3a1c; border-radius: 10px;
   }
   .held, .face {
     grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Pages that are turning never show an Edit button (the real page underneath has its own) */
+.held .edit-btn, .sheet .edit-btn { display: none !important; }
+.album-grid.turning .edit-btn { visibility: hidden; }

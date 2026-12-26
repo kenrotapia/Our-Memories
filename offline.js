@@ -200,7 +200,7 @@
       grid.textContent = "";
       const cache = await caches.open("om-photos");
       const keys = await cache.keys();
-      if (!keys.length) grid.textContent = "No saved photos yet. Open a photo while online and tap Save offline.";
+      if (!keys.length) grid.textContent = "No saved photos yet. Open the app online for a minute and your newest photos save here by themselves.";
       for (const key of keys.reverse()) {
         const img = node("img");
         img.alt = "Saved memory";
@@ -317,6 +317,34 @@
       }
     });
   }
+
+  // ---------- Keep the newest photos on the phone by themselves ----------
+  const AUTO_COUNT = 24;
+  let autoStarted = false;
+  async function autoSave() {
+    if (autoStarted || !window.caches || !navigator.onLine) return;
+    const conn = navigator.connection;
+    if (conn && conn.saveData) return;
+    const urls = (window.omPhotoUrls || []).filter(function(u) { return u.indexOf("/upload/") > -1; }).slice(0, AUTO_COUNT);
+    if (!urls.length) return;
+    autoStarted = true;
+    try {
+      const cache = await caches.open("om-photos");
+      for (const original of urls) {
+        if (!navigator.onLine) break;
+        const url = original.replace(/\/upload\/(?:[a-z]_[^/]+\/)*/, "/upload/c_limit,w_900,q_auto/");
+        if (await cache.match(url)) continue;
+        try {
+          const res = await fetch(url, { mode: "cors" });
+          if (res.ok) await cache.put(url, res);
+        } catch (e) { /* skip this photo, try the next one */ }
+        await new Promise(function(r) { setTimeout(r, 250); });
+      }
+      const keys = await cache.keys();
+      await Promise.all(keys.slice(0, Math.max(0, keys.length - 100)).map(function(k) { return cache.delete(k); }));
+    } catch (e) { console.error(e); }
+  }
+  window.addEventListener("om-photos-ready", function() { setTimeout(autoSave, 4000); });
 
   // ---------- Start ----------
   addSaveButton();

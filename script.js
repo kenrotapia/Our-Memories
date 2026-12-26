@@ -407,6 +407,10 @@ async function loadMemories() {
   if (!document.getElementById("admin-panel").classList.contains("hidden")) renderAdminMediaList();
   showOnThisDay();
   renderStory();
+  // Tells offline.js which photos to keep on the phone (newest first)
+  window.omPhotoUrls = allMemories.filter(function(m) { return m.type !== "video" && m.url; })
+    .map(function(m) { return m.url; }).reverse();
+  window.dispatchEvent(new Event("om-photos-ready"));
 }
 
 // Makes typed text safe to place inside HTML
@@ -545,7 +549,8 @@ function turnPage(direction, render) {
   sheet.className = "sheet " + (next ? "turn-next" : "turn-prev");
   sheet.append(page("face front", before, next ? "right" : "left"), page("face back", after, next ? "left" : "right"));
   grid.append(held, sheet);
-  sheet.addEventListener("animationend", function() { held.remove(); sheet.remove(); });
+  grid.classList.add("turning");
+  sheet.addEventListener("animationend", function() { held.remove(); sheet.remove(); grid.classList.remove("turning"); });
 }
 
 document.getElementById("prev-page-btn").addEventListener("click", function() {
@@ -1409,6 +1414,7 @@ const editorFields = Object.keys(MOOD_NAMES).map(function(mood) {
   { key: "dates", label: "Date wheel ideas (one per line, 2 to 10)", get: function() { return dateIdeas.join("\n"); } },
   { key: "reasons", label: "Reasons I love you (one per line)", get: function() { return reasons.join("\n"); } },
   { key: "xmas", label: "Christmas letter (opens Dec 25 on the tree star)", get: function() { return christmasLetter; } },
+  { key: "draw", label: "Draw and guess words (one per line, at least 5)", get: function() { return DRAW_WORDS.join("\n"); } },
   { key: "wyr", label: "Would you rather (one per line, like: Option A | Option B)", get: function() { return wyrQuestions.map(function(p) { return p.join(" | "); }).join("\n"); } },
   { key: "ending", label: "Year-End Recap ending message", get: function() { return recapEnding; } }
 ]);
@@ -1446,6 +1452,8 @@ function applyContent(data) {
     .filter(function(p) { return p.length >= 2 && p[0] && p[1]; });
   if (asked.length) wyrQuestions = asked;
   if (data.ending && data.ending.trim()) recapEnding = data.ending.trim();
+  const drawOwn = (data.draw || "").split(/[\n,]/).map(function(t) { return t.trim().toLowerCase(); }).filter(Boolean);
+  if (drawOwn.length >= 5) DRAW_WORDS.splice(0, DRAW_WORDS.length, ...drawOwn);
   showReason();
 }
 
@@ -2693,7 +2701,7 @@ function renderHang(code, r) {
 // ==========================================
 var drawUnsub = null;
 var drawClock = null;
-const DRAW_WORDS = ("umbrella,heart,cake,ring,balloon,cat,dog,fish,flower,sun,moon,star,rainbow,house,tree,car,bicycle,airplane," +
+var DRAW_WORDS = ("umbrella,heart,cake,ring,balloon,cat,dog,fish,flower,sun,moon,star,rainbow,house,tree,car,bicycle,airplane," +
   "boat,book,phone,camera,guitar,pizza,ice cream,coffee,banana,apple,mango,candle,gift,snowman,christmas tree,glasses," +
   "shoe,hat,clock,key,crown,butterfly,bee,turtle,penguin,cupcake,kite,beach,mountain,bed,teddy bear,love letter").split(",");
 const DRAW_COLORS = ["#3b2a25", "#c1121f", "#2b6cb0", "#2f855a"];
