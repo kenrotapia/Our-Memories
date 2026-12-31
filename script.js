@@ -190,7 +190,8 @@ function comingEvents(now) {
     { kind: "birthday", name: "Faith", theme: "herbirthday", date: herBirthdayParts(), from: 10 },
     { kind: "anniversary", theme: "anniversary", date: anniversaryParts(), from: 5 },
     { kind: "valentine", theme: "valentine", date: [2, 14], from: 10 },
-    { kind: "christmas", theme: "christmas", date: [12, 25], from: 27 }
+    { kind: "christmas", theme: "christmas", date: [12, 25], from: 27 },
+    { kind: "newyear", theme: "newyear", date: [1, 1], from: 4 }
   ].map(function(e) { e.days = daysUntil(e.date, now); return e; })
    .filter(function(e) { return e.days <= e.from; })
    .sort(function(a, b) { return a.days - b.days; });
@@ -210,7 +211,7 @@ function autoTheme(now = new Date()) {
 
 const SOON_TITLES = {
   mybirthday: "Kenro's Birthday Is Coming 💙", herbirthday: "Faith's Birthday Is Coming 🩷",
-  anniversary: "Our Anniversary Is Coming 💞"
+  anniversary: "Our Anniversary Is Coming 💞", newyear: "New Year Is Almost Here 🎆"
 };
 
 function greetingFor(theme) {
@@ -250,7 +251,7 @@ function updateBirthdayCard() {
 
   function labelOf(e) {
     return { birthday: e.name + "'s birthday", anniversary: "Our anniversary",
-      valentine: "Valentine's Day", christmas: "Christmas" }[e.kind];
+      valentine: "Valentine's Day", christmas: "Christmas", newyear: "New Year" }[e.kind];
   }
   function dateOf(e) {
     return new Date(2000, e.date[0] - 1, e.date[1]).toLocaleDateString("en-US", { month: "long", day: "numeric" });
@@ -258,15 +259,15 @@ function updateBirthdayCard() {
   const first = list[0];
   if (first.days === 0) {
     const years = now.getFullYear() - Number(ANNIVERSARY_DATE.slice(0, 4));
-    add({ birthday: "🎂", anniversary: "💞", valentine: "💘", christmas: "🎄" }[first.kind], "font-size:3rem");
+    add({ birthday: "🎂", anniversary: "💞", valentine: "💘", christmas: "🎄", newyear: "🎆" }[first.kind], "font-size:3rem");
     add({ birthday: "Happy Birthday, " + first.name + "!", anniversary: "Happy Anniversary, My Love",
-      valentine: "Happy Valentine's, My Love", christmas: "Merry Christmas, My Love" }[first.kind], heading);
+      valentine: "Happy Valentine's, My Love", christmas: "Merry Christmas, My Love", newyear: "Happy New Year, My Love" }[first.kind], heading);
     if (first.kind === "anniversary" && years > 0) add(years + (years === 1 ? " year of us" : " years of us"));
   } else {
     const left = timeLeft(first, now);
     const lastDay = first.days === 1;
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
-    add({ birthday: "🎁 ", anniversary: "💍 ", valentine: "💘 ", christmas: "🎄 " }[first.kind] + labelOf(first) + " in");
+    add({ birthday: "🎁 ", anniversary: "💍 ", valentine: "💘 ", christmas: "🎄 ", newyear: "🎆 " }[first.kind] + labelOf(first) + " in");
     if (lastDay) {
       // On the last day: a live clock, HH:MM:SS until midnight
       const clock = add("", "font-size:3.2rem;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:1px");
@@ -3366,17 +3367,17 @@ async function showBoard() {
   body.textContent = "Loading…";
   try {
     const snap = await getDocs(query(collection(db, "rooms"), where("players", "array-contains", me())));
-    const stats = { catch: [0, 0], hang: [0, 0] };
+    const stats = { catch: [0, 0], hang: [0, 0], lap: [0, 0] };
     snap.forEach(function(d) {
       const r = d.data();
-      if (r.game !== "race") return;
+      if (r.game !== "race" && r.game !== "lap") return;
       const mine = r.host === me() ? "host" : "guest", theirs = mine === "host" ? "guest" : "host";
       Object.keys(stats).forEach(function(mode) {
         stats[mode][0] += (r.tally || {})[mode + "_" + mine] || 0;
         stats[mode][1] += (r.tally || {})[mode + "_" + theirs] || 0;
       });
     });
-    const total = [stats.catch[0] + stats.hang[0], stats.catch[1] + stats.hang[1]];
+    const total = [stats.catch[0] + stats.hang[0] + stats.lap[0], stats.catch[1] + stats.hang[1] + stats.lap[1]];
     body.innerHTML = "";
     body.appendChild(mk("h3", "", total[0] === total[1] ? "It’s a tie " + total[0] + " : " + total[1] + " 🤝"
       : (total[0] > total[1] ? "You lead " : "Your love leads ") + Math.max(total[0], total[1]) + " : " + Math.min(total[0], total[1])));
@@ -3387,7 +3388,7 @@ async function showBoard() {
       table.appendChild(tr);
     }
     row(["Game", "W", "L", "W/L", "Win %"], "th");
-    [["catch", "Hearts"], ["hang", "Hangman"], ["all", "Total"]].forEach(function(g) {
+    [["catch", "Hearts"], ["hang", "Hangman"], ["lap", "Racing"], ["all", "Total"]].forEach(function(g) {
       const v = g[0] === "all" ? total : stats[g[0]], w = v[0], l = v[1];
       row([g[1], w, l, l ? (w / l).toFixed(2) : (w ? w.toFixed(2) : "–"), w + l ? Math.round(w / (w + l) * 100) + "%" : "–"]);
     });
@@ -3597,3 +3598,17 @@ byId("mode-btn").addEventListener("click", function() {
 
 // Lets xmas.js show the letter saved in settings
 window.omXmasLetter = function() { return christmasLetter; };
+
+// What Love Lap Racing (lovelap.js) needs from the app
+window.omRace = {
+  db: db, doc: doc, setDoc: setDoc, getDoc: getDoc, updateDoc: updateDoc, onSnapshot: onSnapshot,
+  getDocs: getDocs, query: query, collection: collection, where: where, me: me,
+  photos: function() {
+    return allMemories.filter(function(m) { return m.type !== "video" && m.url; }).map(function(m) { return m.url; });
+  },
+  spin: function() {
+    document.querySelector('[data-tab="us-tab"]').click();
+    spinBtn.scrollIntoView({ block: "center" });
+    spinBtn.click();
+  }
+};

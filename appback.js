@@ -6,6 +6,7 @@
   if (!isApp) return;
 
   var layers = [
+    ["lap", "lap-close"],
     ["lightbox", "close-lightbox"],
     ["edit-modal", "close-edit-btn"],
     ["upload-modal", "close-upload-btn"],
