@@ -2022,7 +2022,22 @@ var christmasLetter = "Merry Christmas, my love. 🎄\n\nEvery ornament on this 
 
 function showMiniTree() {
   // Appears in December; you can always see it from your account
-  el("mini-tree").classList.toggle("hidden", !(new Date().getMonth() === 11 || isAdmin));
+  el("mini-tree").classList.toggle("hidden", !(new Date().getMonth() === 11 || isNewYearSeason() || isAdmin));
+  dressTree();
+}
+
+// From Dec 28 to Jan 5 the tree becomes a New Year star
+function isNewYearSeason() {
+  const now = new Date(), md = (now.getMonth() + 1) * 100 + now.getDate();
+  return md >= 1228 || md <= 105;
+}
+function dressTree() {
+  const star = isNewYearSeason(), button = el("mini-tree");
+  button.firstChild.textContent = star ? "🌟" : "🎄";
+  button.setAttribute("aria-label", star ? "Open our New Year star" : "Open our Christmas tree");
+  el("tree-star").textContent = star ? "🎆" : "⭐";
+  el("tree-screen").classList.toggle("new-year", star);
+  el("tree-screen").setAttribute("aria-label", star ? "Our New Year star" : "Our Christmas tree");
 }
 
 function decorateTree() {
@@ -2091,9 +2106,11 @@ function scatterLights() {
 }
 
 el("mini-tree").addEventListener("click", function() {
+  dressTree();
   decorateTree();
   scatterLights();
-  el("tree-message").textContent = "Tap an ornament to see a memory. The star holds a secret ⭐";
+  el("tree-message").textContent = isNewYearSeason() ? "Tap a light to see a memory. The fireworks hold a message 🎆"
+    : "Tap an ornament to see a memory. The star holds a secret ⭐";
   el("tree-screen").classList.remove("hidden");
   document.body.classList.add("tree-open");
 });
@@ -2104,6 +2121,13 @@ el("close-tree").addEventListener("click", function() {
 el("shuffle-tree").addEventListener("click", decorateTree);
 el("tree-star").addEventListener("click", function() {
   const now = new Date();
+  if (isNewYearSeason()) {
+    const early = now.getMonth() === 11;
+    el("tree-message").textContent = early ? (now.getDate() === 31 ? "One more sleep until a new year of us. 🎆" : "A new year of us is almost here. 🎆")
+      : "Happy New Year, my love. 🎆\n\nHere’s to another year of us. ❤️";
+    el("tree-message").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    return;
+  }
   const christmas = new Date(now.getFullYear(), 11, 25);
   const open = now.getMonth() === 11 && now.getDate() >= 25;
   const days = Math.ceil((christmas - now) / 86400000);
