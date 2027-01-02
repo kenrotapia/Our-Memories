@@ -2037,8 +2037,13 @@ function dressTree() {
   button.setAttribute("aria-label", star ? "Open our New Year star" : "Open our Christmas tree");
   el("tree-star").textContent = star ? "🎆" : "⭐";
   el("tree-screen").classList.toggle("new-year", star);
+  const today = new Date();
+  el("ornaments").dataset.year = today.getFullYear() + (today.getMonth() === 11 ? 1 : 0);
   el("tree-screen").setAttribute("aria-label", star ? "Our New Year star" : "Our Christmas tree");
 }
+
+// Five tips, five inner corners, then one along each arm
+const STAR_SPOTS = [[50,11],[93,38.5],[77,90],[23,90],[7,38.5],[61,36],[68.5,58],[50,73],[31.5,58],[39,36],[50,24],[77,42],[66,77],[34,77],[23,42]];
 
 function decorateTree() {
   const box = el("ornaments");
@@ -2068,6 +2073,12 @@ function decorateTree() {
         ball.classList.add("plain");
         ball.setAttribute("aria-label", "Empty ornament");
         ball.addEventListener("click", function() { el("tree-message").textContent = "Add more photos to fill our tree 📸"; });
+      }
+      // New Year: place the photos along the star instead of in tree rows
+      if (isNewYearSeason()) {
+        const spot = STAR_SPOTS[used - 1];
+        ball.style.left = spot[0] + "%";
+        ball.style.top = spot[1] + "%";
       }
       row.appendChild(ball);
     }
@@ -3626,7 +3637,7 @@ window.omXmasLetter = function() { return christmasLetter; };
 // What Love Lap Racing (lovelap.js) needs from the app
 window.omRace = {
   db: db, doc: doc, setDoc: setDoc, getDoc: getDoc, updateDoc: updateDoc, onSnapshot: onSnapshot,
-  getDocs: getDocs, query: query, collection: collection, where: where, me: me,
+  getDocs: getDocs, query: query, collection: collection, where: where, me: me, deleteDoc: deleteDoc,
   photos: function() {
     return allMemories.filter(function(m) { return m.type !== "video" && m.url; }).map(function(m) { return m.url; });
   },

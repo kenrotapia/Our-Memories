@@ -869,3 +869,24 @@ html[data-mode="light"] .sticker-tray #sticker-message { background: rgba(122, 4
 /* New Year: the tree turns into a big golden star */
 #tree-screen.new-year .tree-shape { background: linear-gradient(#ffe08a, #b8860b); clip-path: polygon(50% 0, 62% 35%, 100% 37%, 70% 59%, 81% 96%, 50% 75%, 19% 96%, 30% 59%, 0 37%, 38% 35%); }
 #tree-screen.new-year .tree-trunk { visibility: hidden; height: 10px; }
+#tree-screen.new-year #ornaments { inset: 0; display: block; }
+#tree-screen.new-year .ornament-row { display: contents; }
+#tree-screen.new-year .ornament { position: absolute; width: 11.5%; transform: translate(-50%, -50%); animation: none; }
+
+/* A fancier New Year star */
+#tree-screen.new-year .tree-body { isolation: isolate; }
+#tree-screen.new-year .tree-body::before { content: ""; position: absolute; left: -12%; right: -12%; top: -8%; aspect-ratio: 1; z-index: -1; border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255,224,138,.28) 0 6deg, transparent 6deg 22deg);
+  -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 68%); mask-image: radial-gradient(circle, #000 20%, transparent 68%); animation: nySpin 30s linear infinite; }
+#tree-screen.new-year .tree-shape { background: radial-gradient(circle at 50% 52%, #fffbe8 0 9%, #ffe08a 26%, #f5b72e 52%, #c4750a 100%); }
+#tree-screen.new-year .tree-shape::before { content: ""; position: absolute; inset: 0; transform: scale(.66); transform-origin: 50% 54%;
+  clip-path: polygon(50% 0, 62% 35%, 100% 37%, 70% 59%, 81% 96%, 50% 75%, 19% 96%, 30% 59%, 0 37%, 38% 35%); background: linear-gradient(160deg, rgba(255,255,255,.75), rgba(255,255,255,.05)); }
+#tree-screen.new-year .tree-shape::after { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(circle at 50% 18%, #fff 0 3px, transparent 7px), radial-gradient(circle at 20% 42%, #fff 0 2px, transparent 6px), radial-gradient(circle at 82% 41%, #fff 0 3px, transparent 7px), radial-gradient(circle at 36% 68%, #fff 0 2px, transparent 6px), radial-gradient(circle at 66% 70%, #fff 0 3px, transparent 7px), radial-gradient(circle at 55% 33%, #fff 0 2px, transparent 5px), radial-gradient(circle at 26% 86%, #fff 0 2px, transparent 6px), radial-gradient(circle at 75% 85%, #fff 0 2px, transparent 6px);
+  animation: nyTwinkle 1.6s ease-in-out infinite alternate; }
+#tree-screen.new-year #ornaments::after { content: attr(data-year); position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); font-size: 2.1rem; font-weight: 800; color: #7a1232; text-shadow: 0 0 10px #fff; pointer-events: none; }
+#tree-screen.new-year .ornament { border-color: #fff; box-shadow: 0 0 12px 4px rgba(255,236,170,.9); }
+@keyframes nySpin { to { transform: rotate(360deg); } }
+@keyframes nyTwinkle { from { opacity: .15; } to { opacity: 1; } }
+body.lite #tree-screen.new-year .tree-body::before, body.lite #tree-screen.new-year .tree-shape::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { #tree-screen.new-year .tree-body::before, #tree-screen.new-year .tree-shape::after { animation: none; } }

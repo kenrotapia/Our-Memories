@@ -7,6 +7,7 @@
 
   var layers = [
     ["lap", "lap-close"],
+    ["sv", "sv-close"],
     ["lightbox", "close-lightbox"],
     ["edit-modal", "close-edit-btn"],
     ["upload-modal", "close-upload-btn"],
